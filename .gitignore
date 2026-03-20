@@ -1,0 +1,10 @@
+# Generated outputs
+output/
+
+# Julia cache and local environment
+.julia/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,429 @@
+using Dates
+
+struct OutputOptions
+    outdir::String
+    base_filename::String
+end
+
+function load_random_walk_module()::Nothing
+    if !isdefined(Main, :RandomWalkBoundary)
+        include("RandomWalkBoundary.jl")
+    end
+    return nothing
+end
+
+function load_viral_trend_module()::Nothing
+    if !isdefined(Main, :ViralTrend)
+        include("ViralTrend.jl")
+    end
+    return nothing
+end
+
+function load_wait_time_module()::Nothing
+    if !isdefined(Main, :WaitTimeOracle)
+        include("WaitTimeOracle.jl")
+    end
+    return nothing
+end
+
+function default_run_name(prefix::AbstractString)::String
+    return string(prefix, "_", Dates.format(now(), "yyyymmdd_HHMMSS"))
+end
+
+function usage()::Nothing
+    println("Julia Future Predictor")
+    println("This tool has 3 simulations.")
+    println()
+    println("1) random_walk (alias: gamblers_ruin)")
+    println("   Purpose: Simulate many random paths and estimate chance of hitting boundaries.")
+    println("   Command:")
+    println("   julia --project=. src/app.jl random_walk <start_level> <target_level> <up_step_probability> <number_of_simulations> <max_steps_per_simulation> [random_seed] [--outdir <folder>] [--name <base_filename>]")
+    println("   Example:")
+    println("   julia --project=. src/app.jl random_walk 25 50 0.49 300 400 42")
+    println()
+    println("2) viral_trend")
+    println("   Purpose: Predict how a trend spreads and fades over time (SIR model).")
+    println("   Command:")
+    println("   julia --project=. src/app.jl viral_trend <spread_rate> <recovery_rate> <start_susceptible> <start_infected> <start_recovered> <days_to_simulate> [time_step_days] [--outdir <folder>] [--name <base_filename>]")
+    println("   Example:")
+    println("   julia --project=. src/app.jl viral_trend 0.45 0.12 0.99 0.01 0.0 120 0.25")
+    println()
+    println("3) wait_time")
+    println("   Purpose: Estimate queue wait times and queue-size probabilities.")
+    println("   Command:")
+    println("   julia --project=. src/app.jl wait_time <arrivals_per_time_unit> <service_per_server_per_time_unit> [number_of_servers] [max_people_to_plot] [--outdir <folder>] [--name <base_filename>]")
+    println("   Example:")
+    println("   julia --project=. src/app.jl wait_time 3.2 4.5 2 30")
+    println()
+    println("Tip: Use --help to print this guide anytime.")
+    println("Tip: Run with no command to start interactive beginner mode.")
+    println("Tip: You can also run: julia --project=. src/app.jl interactive")
+    println("Tip: Optional output flags for non-interactive mode: --outdir <folder>, --name <base_filename>")
+    println("Tip: Each run saves charts (.png/.svg), a summary text file, CSV data, and a rich HTML report into the output folder.")
+    return nothing
+end
+
+function parse_output_options(args::Vector{String}, default_prefix::String)::Tuple{Vector{String}, OutputOptions}
+    positional = String[]
+    outdir = "output"
+    base_filename::Union{Nothing, String} = nothing
+
+    i = 1
+    while i <= length(args)
+        token = args[i]
+        if token == "--outdir"
+            i < length(args) || error("Missing value for --outdir. Example: --outdir output")
+            outdir = args[i + 1]
+            i += 2
+        elseif token == "--name"
+            i < length(args) || error("Missing value for --name. Example: --name my_run")
+            base_filename = args[i + 1]
+            i += 2
+        else
+            push!(positional, token)
+            i += 1
+        end
+    end
+
+    resolved_name = isnothing(base_filename) ? default_run_name(default_prefix) : base_filename
+    return positional, OutputOptions(outdir, resolved_name)
+end
+
+function _history_value(result, key::Symbol)::String
+    if hasproperty(result, key)
+        return string(getproperty(result, key))
+    end
+    return ""
+end
+
+function append_run_history(command::String, options::OutputOptions, result)::Nothing
+    mkpath(options.outdir)
+    history_path = joinpath(options.outdir, "run_history.csv")
+    expected_header = "timestamp,command,base_filename,png_path,svg_path,summary_path,data_path,report_path"
+
+    if isfile(history_path)
+        lines = readlines(history_path)
+        if isempty(lines) || lines[1] != expected_header
+            upgraded = String[]
+            push!(upgraded, expected_header)
+            for idx in 2:length(lines)
+                row = lines[idx]
+                if isempty(strip(row))
+                    continue
+                end
+                fields = split(row, ",")
+                if length(fields) < 8
+                    push!(upgraded, string(row, ","))
+                else
+                    push!(upgraded, row)
+                end
+            end
+            open(history_path, "w") do io
+                for line in upgraded
+                    println(io, line)
+                end
+            end
+        end
+    end
+
+    is_new_file = !isfile(history_path)
+
+    open(history_path, "a") do io
+        if is_new_file
+            println(io, expected_header)
+        end
+        println(
+            io,
+            string(
+                Dates.format(now(), dateformat"yyyy-mm-ddTHH:MM:SS"),
+                ",",
+                command,
+                ",",
+                options.base_filename,
+                ",",
+                _history_value(result, :png_path),
+                ",",
+                _history_value(result, :svg_path),
+                ",",
+                _history_value(result, :summary_path),
+                ",",
+                _history_value(result, :data_path),
+                ",",
+                _history_value(result, :report_path),
+            ),
+        )
+    end
+
+    println("Run history updated: $(history_path)")
+    return nothing
+end
+
+function parse_int64(raw::AbstractString, label::AbstractString)::Int64
+    try
+        return parse(Int64, raw)
+    catch
+        error("Could not read $(label). Please enter a whole number. You entered: '$(raw)'.")
+    end
+end
+
+function parse_float64(raw::AbstractString, label::AbstractString)::Float64
+    try
+        return parse(Float64, raw)
+    catch
+        error("Could not read $(label). Please enter a decimal number. You entered: '$(raw)'.")
+    end
+end
+
+function prompt_text(parameter_name::AbstractString, explanation::AbstractString; default::Union{Nothing, String} = nothing)::String
+    if isnothing(default)
+        print("$(parameter_name) - $(explanation): ")
+    else
+        print("$(parameter_name) - $(explanation) [default: $(default)]: ")
+    end
+
+    value = strip(readline())
+    if isempty(value) && !isnothing(default)
+        return default
+    end
+    return value
+end
+
+function prompt_int64(parameter_name::AbstractString, explanation::AbstractString; default::Union{Nothing, Int64} = nothing)::Int64
+    while true
+        default_raw = isnothing(default) ? nothing : string(default)
+        raw = prompt_text(parameter_name, explanation; default = default_raw)
+        try
+            return parse(Int64, raw)
+        catch
+            println("Please enter a whole number for $(parameter_name).")
+        end
+    end
+end
+
+function prompt_float64(parameter_name::AbstractString, explanation::AbstractString; default::Union{Nothing, Float64} = nothing)::Float64
+    while true
+        default_raw = isnothing(default) ? nothing : string(default)
+        raw = prompt_text(parameter_name, explanation; default = default_raw)
+        try
+            return parse(Float64, raw)
+        catch
+            println("Please enter a decimal number for $(parameter_name).")
+        end
+    end
+end
+
+function prompt_output_config(default_prefix::String)::Tuple{String, String}
+    output_folder = prompt_text("output_folder", "Folder where files should be saved", default = "output")
+    file_base_name = prompt_text("file_base_name", "Base name for saved files", default = default_run_name(default_prefix))
+    return output_folder, file_base_name
+end
+
+function run_interactive_gamblers_ruin()::Nothing
+    println()
+    println("Interactive Mode: Absorbing Random Walk")
+    println("Answer each parameter below.")
+
+    count_name = prompt_text("what_are_you_counting", "Short name for your measured quantity (examples: score, population, quality points)", default = "units")
+    step_name = prompt_text("step_name", "Name for each process step (examples: rounds, iterations, time steps)", default = "steps")
+
+    start_money = prompt_int64("start_level", "Starting value of your quantity")
+    target_money = prompt_int64("target_level", "Upper boundary value you want to reach")
+    chance_to_win_each_round = prompt_float64("up_step_probability", "Probability of moving +1 in one step, between 0 and 1")
+    number_of_simulations = prompt_int64("number_of_simulations", "How many alternate futures to simulate")
+    max_rounds_per_simulation = prompt_int64("max_steps_per_simulation", "Maximum steps in each simulated future")
+    random_seed = prompt_int64("random_seed", "Random seed for reproducible results", default = Int64(20260320))
+    outdir, base_filename = prompt_output_config("random_walk")
+
+    println()
+    println("Running random-walk boundary simulation with your inputs...")
+    load_random_walk_module()
+    rw_mod = Base.invokelatest(getfield, Main, :RandomWalkBoundary)
+    rw_ctor = Base.invokelatest(getfield, rw_mod, :RandomWalkParams)
+    rw_run = Base.invokelatest(getfield, rw_mod, :run_simulation)
+    params = Base.invokelatest(rw_ctor, start_money, target_money, chance_to_win_each_round, number_of_simulations, max_rounds_per_simulation, random_seed)
+    Base.invokelatest(rw_run, params; count_name = count_name, step_name = step_name, outdir = outdir, base_filename = base_filename)
+    return nothing
+end
+
+function run_interactive_viral_trend()::Nothing
+    println()
+    println("Interactive Mode: Viral Trend")
+    println("Answer each parameter below.")
+
+    tracked_name = prompt_text("what_are_you_counting", "What does this trend track? (examples: people, users, views)", default = "people")
+    time_unit = prompt_text("time_unit", "Time unit for this simulation (examples: days, weeks, hours)", default = "days")
+
+    spread_rate = prompt_float64("spread_rate", "How quickly infection spreads (beta)")
+    recovery_rate = prompt_float64("recovery_rate", "How quickly infected people recover (gamma)")
+    start_susceptible = prompt_float64("start_susceptible", "Starting susceptible fraction (usually near 1.0)")
+    start_infected = prompt_float64("start_infected", "Starting infected fraction")
+    start_recovered = prompt_float64("start_recovered", "Starting recovered fraction")
+    days_to_simulate = prompt_float64("days_to_simulate", "Total days to model")
+    time_step_days = prompt_float64("time_step_days", "Time gap between saved points in days", default = 0.25)
+    outdir, base_filename = prompt_output_config("viral_trend")
+
+    println()
+    println("Running Viral Trend with your inputs...")
+    load_viral_trend_module()
+    vt_mod = Base.invokelatest(getfield, Main, :ViralTrend)
+    vt_ctor = Base.invokelatest(getfield, vt_mod, :SIRParams)
+    vt_run = Base.invokelatest(getfield, vt_mod, :run_prediction)
+    params = Base.invokelatest(vt_ctor, spread_rate, recovery_rate, start_susceptible, start_infected, start_recovered, days_to_simulate, time_step_days)
+    Base.invokelatest(vt_run, params; tracked_name = tracked_name, time_unit = time_unit, outdir = outdir, base_filename = base_filename)
+    return nothing
+end
+
+function run_interactive_wait_time()::Nothing
+    println()
+    println("Interactive Mode: Wait Time")
+    println("Answer each parameter below.")
+
+    queue_item_name = prompt_text("what_is_waiting", "What is waiting in line? (examples: people, jobs, requests)", default = "people")
+    time_unit = prompt_text("time_unit", "Time unit for rates and waits (examples: minutes, hours, days)", default = "time unit")
+
+    arrivals_per_time_unit = prompt_float64("arrivals_per_time_unit", "Average incoming jobs/people per time unit")
+    service_per_server_per_time_unit = prompt_float64("service_per_server_per_time_unit", "Average completed jobs per server per time unit")
+    number_of_servers = prompt_int64("number_of_servers", "How many servers/workers are serving", default = Int64(1))
+    max_people_to_plot = prompt_int64("max_people_to_plot", "Largest people count to show on bar chart", default = Int64(25))
+    outdir, base_filename = prompt_output_config("wait_time")
+
+    println()
+    println("Running Wait Time with your inputs...")
+    load_wait_time_module()
+    wt_mod = Base.invokelatest(getfield, Main, :WaitTimeOracle)
+    wt_ctor = Base.invokelatest(getfield, wt_mod, :QueueParams)
+    wt_run = Base.invokelatest(getfield, wt_mod, :run_oracle)
+    params = Base.invokelatest(wt_ctor, arrivals_per_time_unit, service_per_server_per_time_unit, number_of_servers, max_people_to_plot)
+    Base.invokelatest(wt_run, params; queue_item_name = queue_item_name, time_unit = time_unit, outdir = outdir, base_filename = base_filename)
+    return nothing
+end
+
+function run_interactive()::Nothing
+    println("Julia Future Predictor - Interactive Beginner Mode")
+    println("Choose what you want to calculate:")
+    println("  1) Random-walk boundary probability")
+    println("  2) Viral trend prediction (SIR)")
+    println("  3) Queue wait time prediction")
+
+    choice = prompt_int64("choice", "Enter 1, 2, or 3")
+    if choice == 1
+        run_interactive_gamblers_ruin()
+    elseif choice == 2
+        run_interactive_viral_trend()
+    elseif choice == 3
+        run_interactive_wait_time()
+    else
+        error("Invalid choice. Please run again and choose 1, 2, or 3.")
+    end
+
+    return nothing
+end
+
+function run_gamblers_ruin(args::Vector{String})::Nothing
+    positional_args, output_options = parse_output_options(args, "random_walk")
+
+    if !(length(positional_args) in (5, 6))
+        error("random_walk needs 5 required inputs plus optional random_seed. Run with --help to see each input explained.")
+    end
+
+    initial = parse_int64(positional_args[1], "start_level")
+    goal = parse_int64(positional_args[2], "target_level")
+    p_win = parse_float64(positional_args[3], "up_step_probability")
+    n_paths = parse_int64(positional_args[4], "number_of_simulations")
+    max_steps = parse_int64(positional_args[5], "max_steps_per_simulation")
+    seed = length(positional_args) == 6 ? parse_int64(positional_args[6], "random_seed") : Int64(20260320)
+
+    load_random_walk_module()
+    rw_mod = Base.invokelatest(getfield, Main, :RandomWalkBoundary)
+    rw_ctor = Base.invokelatest(getfield, rw_mod, :RandomWalkParams)
+    rw_run = Base.invokelatest(getfield, rw_mod, :run_simulation)
+    params = Base.invokelatest(rw_ctor, initial, goal, p_win, n_paths, max_steps, seed)
+    result = Base.invokelatest(rw_run, params; outdir = output_options.outdir, base_filename = output_options.base_filename)
+    append_run_history("random_walk", output_options, result)
+    return nothing
+end
+
+function run_viral_trend(args::Vector{String})::Nothing
+    positional_args, output_options = parse_output_options(args, "viral_trend")
+
+    if !(length(positional_args) in (6, 7))
+        error("viral_trend needs 6 required inputs plus optional time_step_days. Run with --help to see each input explained.")
+    end
+
+    beta = parse_float64(positional_args[1], "spread_rate")
+    gamma = parse_float64(positional_args[2], "recovery_rate")
+    s0 = parse_float64(positional_args[3], "start_susceptible")
+    i0 = parse_float64(positional_args[4], "start_infected")
+    r0 = parse_float64(positional_args[5], "start_recovered")
+    tmax = parse_float64(positional_args[6], "days_to_simulate")
+    dt = length(positional_args) == 7 ? parse_float64(positional_args[7], "time_step_days") : 0.25
+
+    load_viral_trend_module()
+    vt_mod = Base.invokelatest(getfield, Main, :ViralTrend)
+    vt_ctor = Base.invokelatest(getfield, vt_mod, :SIRParams)
+    vt_run = Base.invokelatest(getfield, vt_mod, :run_prediction)
+    params = Base.invokelatest(vt_ctor, beta, gamma, s0, i0, r0, tmax, dt)
+    result = Base.invokelatest(vt_run, params; outdir = output_options.outdir, base_filename = output_options.base_filename)
+    append_run_history("viral_trend", output_options, result)
+    return nothing
+end
+
+function run_wait_time(args::Vector{String})::Nothing
+    positional_args, output_options = parse_output_options(args, "wait_time")
+
+    if !(length(positional_args) in (2, 3, 4))
+        error("wait_time needs 2 required inputs and optional number_of_servers and max_people_to_plot. Run with --help to see each input explained.")
+    end
+
+    lambda = parse_float64(positional_args[1], "arrivals_per_time_unit")
+    mu = parse_float64(positional_args[2], "service_per_server_per_time_unit")
+    servers = length(positional_args) >= 3 ? parse_int64(positional_args[3], "number_of_servers") : Int64(1)
+    max_n = length(positional_args) == 4 ? parse_int64(positional_args[4], "max_people_to_plot") : Int64(25)
+
+    load_wait_time_module()
+    wt_mod = Base.invokelatest(getfield, Main, :WaitTimeOracle)
+    wt_ctor = Base.invokelatest(getfield, wt_mod, :QueueParams)
+    wt_run = Base.invokelatest(getfield, wt_mod, :run_oracle)
+    params = Base.invokelatest(wt_ctor, lambda, mu, servers, max_n)
+    result = Base.invokelatest(wt_run, params; outdir = output_options.outdir, base_filename = output_options.base_filename)
+    append_run_history("wait_time", output_options, result)
+    return nothing
+end
+
+function main(args::Vector{String} = ARGS)::Nothing
+    if isempty(args)
+        run_interactive()
+        return nothing
+    end
+
+    cmd = args[1]
+    cmd_args = args[2:end]
+
+    if cmd in ("-h", "--help", "help")
+        usage()
+        return nothing
+    end
+
+    try
+        if cmd == "interactive"
+            run_interactive()
+        elseif cmd in ("gamblers_ruin", "random_walk")
+            run_gamblers_ruin(cmd_args)
+        elseif cmd == "viral_trend"
+            run_viral_trend(cmd_args)
+        elseif cmd == "wait_time"
+            run_wait_time(cmd_args)
+        else
+            error("Unknown command '$(cmd)'. Use --help to see available commands.")
+        end
+    catch err
+        println("Error: $(err)")
+        println()
+        usage()
+        rethrow(err)
+    end
+
+    return nothing
+end
+
+main()
