@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Julia Future Predictor GUI
+Comment=Run probability and simulation experiments with a desktop GUI
+Exec=__EXEC_PATH__
+Icon=__ICON_PATH__
+Terminal=false
+Categories=Education;Science;
+StartupNotify=true
+Keywords=julia;simulation;probability;queueing;random walk;

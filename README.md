@@ -100,6 +100,40 @@ After build, the executable is expected at:
 dist/JuliaFuturePredictorGUI/JuliaFuturePredictorGUI.exe
 ```
 
+#### Build a Linux Deployment Bundle (Optional)
+From the project root on Linux:
+
+```bash
+bash tools/build_gui_linux.sh --clean
+```
+
+This builds the Linux GUI app folder and a tarball for distribution:
+
+```bash
+dist/JuliaFuturePredictorGUI/
+dist/JuliaFuturePredictorGUI-linux-x86_64.tar.gz
+```
+
+To run on Linux after extraction:
+
+```bash
+./dist/JuliaFuturePredictorGUI/JuliaFuturePredictorGUI
+```
+
+To install a desktop launcher and icon in your user profile:
+
+```bash
+bash tools/install_linux_desktop.sh
+```
+
+This installer creates:
+
+```bash
+~/.local/opt/JuliaFuturePredictorGUI/
+~/.local/share/applications/julia-future-predictor-gui.desktop
+~/.local/share/icons/hicolor/scalable/apps/julia_future_predictor_gui.svg
+```
+
 ---
 
 ## Output
