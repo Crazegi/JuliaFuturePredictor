@@ -18,7 +18,7 @@
 
 ## 4. Tools and Utilities
 - Scripts in `tools/` provide GUI, build, and deployment support
-- GUI script (`julia_future_predictor_gui.py`) interfaces with Julia backend
+- GUI script (`future_predictor_modern_gui.py`) interfaces with Julia backend
 
 ## Example Flow
 1. User runs `julia src/start.jl`

@@ -1,6 +1,11 @@
 
 # Julia Future Predictor & Theorem Playground
 
+[![CI](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/ci.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/codeql.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/codeql.yml)
+[![Snyk](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/snyk.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/snyk.yml)
+[![Release](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/release.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/release.yml)
+
 A modern, beginner-friendly Julia toolkit for probability, queueing, and simulation experiments. Includes interactive CLI tools, a Python GUI, Monte Carlo demos, and automated file organization for theorem-related projects.
 
 ---
@@ -58,7 +63,7 @@ JuliaFuturePredictor/
 │   │   └── temp_validate_coupon.jl
 │   └── tools/
 ├── tools/
-│   ├── julia_future_predictor_gui.py  # Python GUI
+│   ├── future_predictor_modern_gui.py # Python GUI
 │   ├── build_gui_exe.ps1              # Windows GUI builder
 │   ├── build_gui_linux.sh             # Linux GUI builder
 │   ├── install_linux_desktop.sh       # Linux desktop integration
@@ -90,7 +95,7 @@ JuliaFuturePredictor/
   ```
 3. (Optional) Set up Python GUI:
   ```sh
-  pip install PyQt5
+  pip install PySide6
   ```
 
 ---
@@ -116,7 +121,7 @@ julia --project=. src/start.jl coupon_collector 50 1000 42
 
 ### 4. Launch the Python GUI
 ```sh
-python tools/julia_future_predictor_gui.py
+python tools/future_predictor_modern_gui.py
 ```
 - Pick your Julia executable (or leave default if `julia` is on PATH).
 - Fill in parameters for Random Walk, Viral Trend, Wait Time, Markov Chain, Branching, Bayesian Updating, or Data Ingest.
@@ -167,8 +172,8 @@ See [docs/modules.md](docs/modules.md) for file locations and details.
 
 ## Python GUI
 
-- Located at `tools/julia_future_predictor_gui.py`
-- Requires Python 3.x and PyQt5
+- Located at `tools/future_predictor_modern_gui.py`
+- Requires Python 3.x and PySide6
 - Supports all major simulation modules
 - Output viewer tab for quick access to results
 - Build scripts for Windows and Linux deployment
@@ -200,7 +205,7 @@ See [docs/output_files.md](docs/output_files.md) for details.
 
 - Julia 1.10+
 - [Plots.jl](https://github.com/JuliaPlots/Plots.jl), [Statistics](https://docs.julialang.org/en/v1/stdlib/Statistics/), [Random](https://docs.julialang.org/en/v1/stdlib/Random/), [DifferentialEquations.jl](https://github.com/SciML/DifferentialEquations.jl) (see Project.toml)
-- Python 3.x and PyQt5 (for GUI)
+- Python 3.x and PySide6 (for GUI)
 
 ---
 
@@ -209,6 +214,8 @@ See [docs/output_files.md](docs/output_files.md) for details.
 - Automated file organization for outputs and theorem modules
 - Modular codebase with clear separation of concerns
 - Well-documented with deep-dive docs in `docs/`
+- CI validates Julia tests plus modern GUI startup self-test
+- New contributor quick-start in `docs/onboarding.md`
 - [CHANGELOG.md](CHANGELOG.md) and [Project.toml](Project.toml) for versioning
 
 ---
@@ -216,7 +223,7 @@ See [docs/output_files.md](docs/output_files.md) for details.
 ## Troubleshooting
 
 - If you encounter issues, check the [FAQ](docs/faq.md) and [docs/installation.md](docs/installation.md)
-- For GUI issues, ensure Python and PyQt5 are installed and the correct Julia executable is selected
+- For GUI issues, ensure Python and PySide6 are installed and the correct Julia executable is selected
 - For simulation errors, check input parameters and see CLI/GUI logs
 
 ---
@@ -329,7 +336,7 @@ julia --project=. src/theorems/collection/coupon_collector_and_theorem_organizer
 ### 4. Launch the Python GUI
 
 ```
-python tools/julia_future_predictor_gui.py
+python tools/future_predictor_modern_gui.py
 ```
 - Pick your Julia executable (or leave default if `julia` is on PATH).
 - Fill in parameters for Random Walk, Viral Trend, Wait Time, Markov Chain, Branching, Bayesian Updating, or Data Ingest.

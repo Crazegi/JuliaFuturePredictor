@@ -5,10 +5,10 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
-$guiScript = Join-Path $repoRoot "tools\julia_future_predictor_gui.py"
+$guiScript = Join-Path $repoRoot "tools\future_predictor_modern_gui.py"
 $distDir = Join-Path $repoRoot "dist"
 $buildDir = Join-Path $repoRoot "build"
-$specFile = Join-Path $repoRoot "julia_future_predictor_gui.spec"
+$specFile = Join-Path $repoRoot "future_predictor_modern_gui.spec"
 
 if (-not (Test-Path $guiScript)) {
     throw "GUI script not found at $guiScript"

@@ -8,7 +8,7 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-GUI_SCRIPT="$REPO_ROOT/tools/julia_future_predictor_gui.py"
+GUI_SCRIPT="$REPO_ROOT/tools/future_predictor_modern_gui.py"
 DIST_DIR="$REPO_ROOT/dist"
 BUILD_DIR="$REPO_ROOT/build"
 SPEC_FILE="$REPO_ROOT/JuliaFuturePredictorGUI.spec"

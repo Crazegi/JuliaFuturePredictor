@@ -9,9 +9,9 @@
 - Configure parameters in the relevant source files or via command-line arguments (if supported).
 
 ## Graphical User Interface (GUI)
-- Launch the GUI (requires Python and PyQt5):
+- Launch the GUI (requires Python and PySide6):
   ```sh
-  python tools/julia_future_predictor_gui.py
+  python tools/future_predictor_modern_gui.py
   ```
 - Use the GUI to select models, set parameters, and visualize results.
 

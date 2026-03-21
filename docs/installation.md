@@ -22,7 +22,7 @@
    - Install Python 3.x
    - Install required packages:
      ```sh
-     pip install PyQt5
+       pip install PySide6
      ```
 
 ## Running the Application

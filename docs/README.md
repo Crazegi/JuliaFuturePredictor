@@ -6,6 +6,7 @@ Welcome to the documentation for JuliaFuturePredictor! This folder contains deta
 
 - [overview.md](overview.md): Project overview and high-level architecture
 - [installation.md](installation.md): Installation and setup instructions
+- [onboarding.md](onboarding.md): Developer onboarding and first-run validation
 - [usage.md](usage.md): How to use the application (CLI, GUI, etc.)
 - [modules.md](modules.md): Explanation of all core modules and their responsibilities
 - [data_flow.md](data_flow.md): Data flow and file structure

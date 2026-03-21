@@ -7,7 +7,7 @@ A: A modular toolkit for simulating and analyzing stochastic processes and relat
 A: Create a new module in `src/core/theorems/` and update the main application logic.
 
 **Q: Can I use the GUI without Python?**
-A: No, the GUI requires Python and PyQt5.
+A: No, the GUI requires Python and PySide6.
 
 **Q: Where are results saved?**
 A: In the `output/` directory.
