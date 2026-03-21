@@ -1,0 +1,39 @@
+scenario:
+  name: expression_orchestration_demo
+  description: Runtime expression engine with when/let for adaptive orchestration
+  defaults:
+    output:
+      directory: output
+      name_prefix: expr_demo
+    behavior:
+      continue_on_error: true
+  templates:
+    markov_base:
+      theorem: markov
+      tags: [smoke, expr]
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 20
+        n_paths: 300
+  runs:
+    - id: bootstrap
+      use: markov_base
+      let:
+        vars.paths_boost: "=max(1000, 6 * 200)"
+        params.n_paths: '=var("paths_boost")'
+
+    - id: followup_if_bootstrap_ok
+      use: markov_base
+      when: '=(success("bootstrap") || planned("bootstrap")) && var("paths_boost", 0) >= 1000'
+      let:
+        params.n_steps: '=round(var("paths_boost") / 50)'
+        params.n_paths: '=var("paths_boost") + 250'
+
+    - id: fallback_if_bootstrap_failed
+      use: markov_base
+      when: '=failed("bootstrap")'
+      params:
+        n_steps: 8
+        n_paths: 200

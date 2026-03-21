@@ -1,0 +1,46 @@
+scenario:
+  name: tri_state_system_demo
+  description: Explicit low/middle/high tri-state orchestration
+  defaults:
+    output:
+      directory: output
+      name_prefix: tri_state_demo
+  runs:
+    - id: tri_probe
+      theorem: markov
+      microcode:
+        word_bits: 8
+        program:
+          - "TRICMP R1 15 10 20"
+        exports:
+          vars.temp_code: R1
+      let:
+        vars.temp_state: '=int_to_tri(var("temp_code", 1))'
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 12
+        n_paths: 120
+
+    - id: middle_path
+      theorem: markov
+      when: '=(tri_is_middle(15, 10, 20) && var("temp_state", "low") == "middle")'
+      let:
+        vars.middle_ok: '=tri_to_int(tri_state(15, 10, 20))'
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 12
+        n_paths: 120
+
+    - id: high_path
+      theorem: markov
+      when: '=tri_is_high(15, 10, 20)'
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 12
+        n_paths: 120

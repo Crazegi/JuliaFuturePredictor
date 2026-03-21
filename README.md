@@ -23,12 +23,51 @@ The scenario language is now a first-class workflow, so users can define experim
 
 The Scenario DSL allows you to define many theorem runs in one YAML file and execute them in a single command.
 
-Key behavior:
-- strict schema validation (unknown keys are rejected),
-- strict theorem parameter validation (unknown params per theorem are rejected),
-- duplicate run id and duplicate output target detection,
-- optional continue-on-error mode for long batches,
+Key upgrades you can use today:
+- strict schema and parameter validation,
+- template inheritance and per-run overrides,
+- matrix expansion for Cartesian parameter sweeps,
+- deterministic multiverse expansion via Halton jitter,
+- runtime expressions with adaptive when/let orchestration,
+- microcode preprocessor with branching, bit-logic, and exotic ops,
+- tri-state semantics (low, middle, high) in expressions and microcode,
+- dry-run planning, tag filtering, and continue-on-error controls,
 - aggregate scenario summary and results CSV output.
+
+### Why these upgrades matter
+
+- Faster iteration: define experiment families once, then expand with matrix and multiverse.
+- Better reproducibility: deterministic seeds, strict validation, and explicit output routing.
+- Safer automation: dry-run + strict checks catch mistakes before expensive runs.
+- Adaptive workflows: when/let expressions let later runs react to earlier outcomes.
+- Advanced preprocessing: microcode computes derived parameters before theorem execution.
+- Richer state modeling: tri-state low/middle/high logic supports non-binary decision paths.
+
+### How to use the upgrades
+
+1. Start from a reusable template.
+2. Expand runs with matrix and/or multiverse.
+3. Add microcode to compute derived vars/params.
+4. Gate execution with when and update values with let.
+5. Validate with --dry-run, then execute the full batch.
+
+Upgrade workflow command sequence:
+
+1. Validate and plan only:
+  julia --project=. src/start.jl scenario examples/scenarios/tri_state_system.yaml --outdir output --dry-run
+2. Execute full batch:
+  julia --project=. src/start.jl scenario examples/scenarios/tri_state_system.yaml --outdir output
+3. Filter by tags if needed:
+  julia --project=. src/start.jl scenario examples/scenarios/expression_orchestration.yaml --only-tag smoke --tag-mode any
+
+High-value examples:
+- examples/scenarios/template_inheritance.yaml
+- examples/scenarios/growth_matrix.yaml
+- examples/scenarios/expression_orchestration.yaml
+- examples/scenarios/multiverse_halton.yaml
+- examples/scenarios/microcode_logic_gates.yaml
+- examples/scenarios/microcode_15_exotic.yaml
+- examples/scenarios/tri_state_system.yaml
 
 Primary docs:
 - schema quick guide: docs/scenario_schema.md
@@ -36,18 +75,19 @@ Primary docs:
 
 ## Table of contents
 
-- Project layout
-- Installation
-- Quick start
-- Scenario DSL quick start
-- CLI commands
-- GUI workflow
-- Output model
-- Theorem catalog
-- Performance and scaling
-- Testing and local validation
-- Documentation map
-- Contributing
+- [Project layout](#project-layout)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Scenario DSL quick start](#scenario-dsl-quick-start)
+- [Scenario DSL upgrade map](#scenario-dsl-upgrade-map)
+- [CLI commands](#cli-commands)
+- [GUI workflow](#gui-workflow)
+- [Output model](#output-model)
+- [Theorem catalog](#theorem-catalog)
+- [Performance and scaling](#performance-and-scaling)
+- [Testing and local validation](#testing-and-local-validation)
+- [Documentation map](#documentation-map)
+- [Contributing](#contributing)
 
 ## Project layout
 
@@ -122,6 +162,58 @@ Language details:
 - docs/scenario_schema.md
 - docs/scenario_language_reference.md
 
+## Scenario DSL upgrade map
+
+Use this section as a practical map from problem type to DSL feature.
+
+- Need reusable run defaults: templates + use inheritance.
+- Need broad parameter sweeps: matrix.
+- Need uncertainty envelopes with deterministic spread: multiverse.
+- Need conditional orchestration from prior outcomes: when.
+- Need runtime assignments to params/vars: let.
+- Need low-level precompute and bit operations: microcode.
+- Need non-binary decision state: tri_state helpers + TRICMP.
+- Need safe preflight checks: --dry-run.
+- Need long batch resiliency: --continue-on-error.
+
+Tri-state in one minute:
+- TRICMP classifies a numeric value into low/middle/high using two cutoffs.
+- It stores an integer code in a register: 0 = low, 1 = middle, 2 = high.
+- Export that code to vars and route runs using simple when checks.
+
+Example tri-state orchestration pattern:
+
+scenario:
+  name: tri_state_pipeline
+  runs:
+    - id: classify_signal
+      theorem: markov_chain
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_state1_probability: 0.10
+        number_of_steps: 80
+        number_of_paths: 1200
+      microcode:
+        program:
+          - "TRICMP S0 15 10 20"
+        exports:
+          vars.signal_code: S0
+
+    - id: middle_path
+      theorem: wait_time
+      when: "=var(\"signal_code\", 1) == 1"
+      params:
+        arrival_rate: 3.0
+        service_rate: 4.2
+
+    - id: high_path
+      theorem: wait_time
+      when: "=var(\"signal_code\", 1) == 2"
+      params:
+        arrival_rate: 3.8
+        service_rate: 4.0
+
 ## CLI commands
 
 Core commands:
@@ -142,12 +234,14 @@ Global behavior:
 
 Scenario command:
 
-julia --project=. src/start.jl scenario <scenario_file.yaml> [--outdir <folder>] [--name <prefix>] [--continue-on-error]
+julia --project=. src/start.jl scenario <scenario_file.yaml> [--outdir <folder>] [--name <prefix>] [--continue-on-error] [--only-tag <tag>] [--tag-mode <any|all>] [--dry-run]
 
 Semantics:
 - --outdir overrides output.directory for all runs,
 - --name supplies prefix fallback when a run omits output.name,
 - --continue-on-error keeps executing later runs after failures,
+- --only-tag with --tag-mode filters runs by tags,
+- --dry-run validates and plans execution without running simulations,
 - if any run fails, command exits non-zero after summary files are written.
 
 ## GUI workflow

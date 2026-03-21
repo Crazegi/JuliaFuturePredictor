@@ -1,0 +1,42 @@
+scenario:
+  name: growth_matrix_demo
+  description: Parameter-sweep expansion from one run definition into many concrete runs
+  defaults:
+    output:
+      directory: output
+      name_prefix: matrix_demo
+    behavior:
+      continue_on_error: true
+      tag_mode: any
+  runs:
+    - id: markov_sweep
+      theorem: markov
+      tags: [smoke, matrix]
+      matrix:
+        p01: [0.06, 0.08, 0.10]
+        p10: [0.18, 0.20]
+      params:
+        start_p1: 0.10
+        n_steps: 80
+        n_paths: 1500
+        seed: 20260320
+
+    - id: queue_baseline
+      theorem: queue
+      tags: [smoke]
+      params:
+        arrival_rate: 3.2
+        service_rate: 4.5
+        servers: 2
+        max_n: 25
+
+    - id: deep_branching
+      theorem: branching
+      enabled: false
+      tags: [long]
+      params:
+        offspring_mean: 0.95
+        start_population: 10
+        n_generations: 80
+        n_lineages: 4000
+        seed: 20260320

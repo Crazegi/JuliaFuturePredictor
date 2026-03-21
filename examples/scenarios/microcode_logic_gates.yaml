@@ -1,0 +1,58 @@
+scenario:
+  name: microcode_logic_gates_demo
+  description: Ultra extraordinary run preprocessor using assembly-like logic gates
+  defaults:
+    output:
+      directory: output
+      name_prefix: microcode_demo
+  runs:
+    - id: gate_bootstrap
+      theorem: markov
+      microcode:
+        word_bits: 12
+        max_steps: 200
+        registers:
+          R0: "0b101010101010"
+          R1: "0x3F"
+        program:
+          - "MOV R11 3"
+          - "MOV R5 0"
+          - "LOOP:"
+          - "XOR R5 R5 1"
+          - "DJNZ R11 LOOP"
+          - "NAND R2 R0 R1"
+          - "NOR R3 R0 R1"
+          - "XNOR R4 R2 R3"
+          - "JZ R5 COLD"
+          - "POPCNT R12 R0"
+          - "JMP DONE"
+          - "COLD:"
+          - "MOV R12 0"
+          - "DONE:"
+          - "CLZ R13 R0"
+          - "CTZ R14 R1"
+          - "OR R6 R12 R14"
+          - "AND R7 R6 0x1FF"
+          - "ROL R8 R7 3"
+          - "SHR R9 R8 2"
+          - "BUF R10 R9"
+        exports:
+          vars.logic_word: R10
+          vars.logic_ok: R7
+          params.n_paths: R10
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 20
+        n_paths: 200
+
+    - id: gate_followup
+      theorem: markov
+      when: '=var("logic_ok", 0) > 0 && (success("gate_bootstrap") || planned("gate_bootstrap"))'
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 20
+        n_paths: 180

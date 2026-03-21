@@ -1,0 +1,47 @@
+scenario:
+  name: template_inheritance_demo
+  description: Reusable run templates with inheritance and per-run overrides
+  defaults:
+    output:
+      directory: output
+      name_prefix: template_demo
+    behavior:
+      continue_on_error: true
+  templates:
+    markov_base:
+      theorem: markov
+      tags: [smoke, templated]
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 120
+        n_paths: 2500
+        seed: 20260320
+    markov_fast:
+      use: markov_base
+      params:
+        n_steps: 40
+        n_paths: 1000
+    markov_sweep:
+      use: markov_fast
+      matrix:
+        p01: [0.06, 0.08]
+        p10: [0.18, 0.20]
+  runs:
+    - id: inherited_base
+      use: markov_base
+
+    - id: inherited_fast
+      use: markov_fast
+      params:
+        n_paths: 1200
+
+    - id: inherited_matrix
+      use: markov_sweep
+
+    - id: direct_override
+      use: markov_base
+      tags: [nightly]
+      params:
+        n_steps: 20

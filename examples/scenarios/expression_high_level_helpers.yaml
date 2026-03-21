@@ -1,0 +1,32 @@
+scenario:
+  name: expression_high_level_helpers_demo
+  description: Demonstrates 10 high-level orchestration helper functions
+  defaults:
+    output:
+      directory: output
+      name_prefix: expr_high_helpers
+  runs:
+    - id: prep
+      theorem: markov
+      let:
+        vars.a: "=42"
+        vars.mean_hint: "=avg(2, 4, 6, 8)"
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 12
+        n_paths: 120
+
+    - id: helper_driven
+      theorem: markov
+      when: '=(all_ok("prep") && any_ok("prep") && none_failed("prep") && between(ok_rate(), 0.0, 1.0) && has_var("a"))'
+      let:
+        params.n_paths: '=clamp(sumv(var("a", 0), 50), 100, 500)'
+        vars.pick: '=coalesce(var("missing", nothing), var("a", 0), 7)'
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 12
+        n_paths: 100

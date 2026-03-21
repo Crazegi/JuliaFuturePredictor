@@ -1,0 +1,51 @@
+scenario:
+  name: microcode_15_exotic_demo
+  description: 15 new exotic microcode opcodes in one deterministic pipeline
+  defaults:
+    output:
+      directory: output
+      name_prefix: microcode_15_demo
+  runs:
+    - id: exotic_bootstrap
+      theorem: markov
+      microcode:
+        word_bits: 16
+        max_steps: 400
+        registers:
+          R0: "0x00F3"
+          R1: "0x0A5C"
+        program:
+          - "MUL R2 R0 3"
+          - "DIV R3 R2 2"
+          - "MOD R4 R3 7"
+          - "MIN R5 R0 R1"
+          - "MAX R6 R0 R1"
+          - "SATADD R7 R6 0xFFFF"
+          - "SATSUB R8 R7 0x200"
+          - "BITSET R9 R8 5"
+          - "BITCLR R10 R9 1"
+          - "BITTGL R11 R10 3"
+          - "BITTEST R12 R11 3"
+          - "BSWAP R13 R11"
+          - "REVBIT R14 R13"
+          - "LFSR R15 R14 0xB400 5"
+          - "CMOVNZ R16 R12 R15"
+        exports:
+          vars.exotic_signal: R16
+          params.n_paths: R16
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 12
+        n_paths: 150
+
+    - id: exotic_followup
+      theorem: markov
+      when: '=(planned("exotic_bootstrap") || success("exotic_bootstrap")) && var("exotic_signal", 0) >= 0'
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 12
+        n_paths: 150

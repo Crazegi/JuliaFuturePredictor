@@ -1,0 +1,24 @@
+scenario:
+  name: multiverse_halton_demo
+  description: Exotic deterministic universe expansion using low-discrepancy Halton jitter
+  defaults:
+    output:
+      directory: output
+      name_prefix: multiverse_demo
+  runs:
+    - id: markov_multiverse
+      theorem: markov
+      tags: [smoke, exotic]
+      multiverse:
+        universes: 6
+        strategy: halton
+        seed: 17
+        jitter:
+          p01: 0.02
+          p10: 0.03
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 30
+        n_paths: 500
