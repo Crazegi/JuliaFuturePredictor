@@ -68,6 +68,16 @@ julia --project=. src/theorems/collection/coupon_collector_and_theorem_organizer
 - Simulates the classic coupon collector problem.
 - Organizes theorem-related files into concept folders.
 
+### 4. Launch the Python GUI
+
+```
+python tools/julia_future_predictor_gui.py
+```
+- Pick your Julia executable (or leave default if `julia` is on PATH).
+- Fill in parameters for Random Walk, Viral Trend, or Wait Time.
+- Click run and watch live logs in the GUI.
+- Use "Open Output" to jump directly to generated files.
+
 ---
 
 ## Output
