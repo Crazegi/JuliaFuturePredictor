@@ -167,6 +167,34 @@ This installer creates:
 
 ---
 
+## Quality and Automation
+- CI workflow: [ .github/workflows/ci.yml ](.github/workflows/ci.yml)
+- Release workflow (tag `v*.*.*`): [ .github/workflows/release.yml ](.github/workflows/release.yml)
+- Dependabot updates: [ .github/dependabot.yml ](.github/dependabot.yml)
+- Security policy: [ SECURITY.md ](SECURITY.md)
+- Changelog and semantic versioning baseline: [ CHANGELOG.md ](CHANGELOG.md)
+- Julia tests: [ test/runtests.jl ](test/runtests.jl)
+
+Run tests locally:
+
+```bash
+julia --project=. -e "using Pkg; Pkg.resolve(); Pkg.instantiate(); Pkg.test()"
+```
+
+On Windows, if you hit linker/precompile race errors, use:
+
+```powershell
+$env:JULIA_NUM_PRECOMPILE_TASKS='1'
+julia --project=. --pkgimages=no -e "using Pkg; Pkg.resolve(); Pkg.instantiate(); Pkg.test()"
+```
+
+---
+
+## Visibility
+- Marketing/visibility action plan: [ docs/marketing_plan.md ](docs/marketing_plan.md)
+
+---
+
 ## License
 MIT
 

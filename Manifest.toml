@@ -2,7 +2,7 @@
 
 julia_version = "1.12.5"
 manifest_format = "2.0"
-project_hash = "1bb7c8a772431ba0ca93ad16ec3dd40eefa9971f"
+project_hash = "29d4dcd2112ef805c2f1b844f0460a2003bc24f5"
 
 [[deps.ADTypes]]
 git-tree-sha1 = "f7304359109c768cf32dc5fa2d371565bb63b68a"
@@ -1007,7 +1007,7 @@ uuid = "aacddb02-875f-59d6-b918-886e6ef4fbf8"
 version = "3.1.4+0"
 
 [[deps.JuliaFuturePredictor]]
-deps = ["DifferentialEquations", "Distributions", "EzXML", "JSON3", "Plots"]
+deps = ["Dates", "DifferentialEquations", "Distributions", "EzXML", "JSON3", "Plots", "Random", "Statistics"]
 path = "."
 uuid = "5d9cb373-cfa2-4a6f-b5df-f6ccf10a0d84"
 version = "0.1.0"
