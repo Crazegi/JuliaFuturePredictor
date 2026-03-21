@@ -1,0 +1,21 @@
+# JuliaFuturePredictor Documentation Index
+
+Welcome to the documentation for JuliaFuturePredictor! This folder contains detailed guides, explanations, and references for every aspect of the project. Use this index to navigate the available documents.
+
+## Contents
+
+- [overview.md](overview.md): Project overview and high-level architecture
+- [installation.md](installation.md): Installation and setup instructions
+- [usage.md](usage.md): How to use the application (CLI, GUI, etc.)
+- [modules.md](modules.md): Explanation of all core modules and their responsibilities
+- [data_flow.md](data_flow.md): Data flow and file structure
+- [theorems.md](theorems.md): Mathematical background and theorem explanations
+- [tools.md](tools.md): Utility scripts and tools
+- [output_files.md](output_files.md): Description of output files and their formats
+- [faq.md](faq.md): Frequently asked questions
+- [contributing.md](contributing.md): How to contribute to the project
+- [glossary.md](glossary.md): Glossary of terms
+
+---
+
+For further questions, see [faq.md](faq.md) or contact the maintainers.
