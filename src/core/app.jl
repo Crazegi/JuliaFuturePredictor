@@ -1,4 +1,6 @@
 using Dates
+using LinearAlgebra
+using Base.Threads
 
 struct OutputOptions
     outdir::String
@@ -65,6 +67,30 @@ function default_run_name(prefix::AbstractString)::String
     return string(prefix, "_", Dates.format(now(), "yyyymmdd_HHMMSS"))
 end
 
+function configure_parallel_runtime()::Nothing
+    # Keep BLAS from oversubscribing relative to Julia worker threads.
+    try
+        LinearAlgebra.BLAS.set_num_threads(max(1, min(Sys.CPU_THREADS, nthreads())))
+    catch
+    end
+
+    if get(ENV, "JFP_ENABLE_NUMA", "0") == "1"
+        try
+            @eval import ThreadPinning
+            ThreadPinning.pinthreads(:numa)
+            println("NUMA pinning enabled via ThreadPinning.pinthreads(:numa)")
+        catch
+            println("NUMA requested but ThreadPinning.jl is not installed. Install with: julia --project=. -e \"using Pkg; Pkg.add(\\\"ThreadPinning\\\")\"")
+        end
+    end
+
+    println("Parallel runtime: Julia threads=$(nthreads()), logical CPUs=$(Sys.CPU_THREADS)")
+    if nthreads() == 1 && Sys.CPU_THREADS > 1
+        println("Performance tip: start Julia with --threads auto to use all available CPU cores.")
+    end
+    return nothing
+end
+
 function usage()::Nothing
     println("Julia Future Predictor")
     println("This tool has 8 commands.")
@@ -129,6 +155,9 @@ function usage()::Nothing
     println("Tip: Run with no command to start interactive beginner mode.")
     println("Tip: You can also run: julia --project=. src/start.jl interactive")
     println("Tip: Optional output flags for non-interactive mode: --outdir <folder>, --name <base_filename>")
+    println("Tip: Add --perf to any command to print wall-time and thread usage for that run.")
+    println("Tip: For multi-core speed, launch with: julia --threads auto --project=. src/start.jl <command> ...")
+    println("Tip: Optional NUMA pinning: set JFP_ENABLE_NUMA=1 and install ThreadPinning.jl.")
     println("Tip: Each run saves charts (.png/.svg), a summary text file, CSV data, and a rich HTML report into the output folder.")
     return nothing
 end
@@ -157,6 +186,19 @@ function parse_output_options(args::Vector{String}, default_prefix::String)::Tup
 
     resolved_name = isnothing(base_filename) ? default_run_name(default_prefix) : base_filename
     return positional, OutputOptions(outdir, resolved_name)
+end
+
+function parse_global_flags(args::Vector{String})::Tuple{Vector{String}, Bool}
+    filtered = String[]
+    perf_mode = false
+    for token in args
+        if token == "--perf"
+            perf_mode = true
+        else
+            push!(filtered, token)
+        end
+    end
+    return filtered, perf_mode
 end
 
 function _history_value(result, key::Symbol)::String
@@ -752,6 +794,10 @@ function run_interactive_secretary_theorem()::Nothing
 end
 
 function main(args::Vector{String} = ARGS)::Nothing
+    configure_parallel_runtime()
+
+    args, perf_mode = parse_global_flags(args)
+
     if isempty(args)
         run_interactive()
         return nothing
@@ -765,7 +811,7 @@ function main(args::Vector{String} = ARGS)::Nothing
         return nothing
     end
 
-    try
+    execute = function ()
         if cmd == "interactive"
             run_interactive()
         elseif cmd in ("gamblers_ruin", "random_walk")
@@ -786,6 +832,22 @@ function main(args::Vector{String} = ARGS)::Nothing
             run_secretary_theorem(cmd_args)
         else
             error("Unknown command '$(cmd)'. Use --help to see available commands.")
+        end
+    end
+
+    try
+        if perf_mode
+            elapsed_seconds = @elapsed execute()
+            println("=== Performance Summary ===")
+            println("Command: $(cmd)")
+            println("Elapsed wall time: $(round(elapsed_seconds, digits = 3)) seconds")
+            println("Julia threads: $(nthreads())")
+            try
+                println("BLAS threads: $(LinearAlgebra.BLAS.get_num_threads())")
+            catch
+            end
+        else
+            execute()
         end
     catch err
         println("Error: $(err)")

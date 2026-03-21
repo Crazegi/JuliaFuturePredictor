@@ -3,10 +3,17 @@ module MarkovChainOracle
 using Random
 using Statistics
 using Plots
+using Base.Threads
 
 include(joinpath(@__DIR__, "..", "..", "tools", "ReportWriter.jl"))
 
 export MarkovParams, run_oracle, validate
+
+thread_slot_count() = try
+    nthreads(:default) + nthreads(:interactive)
+catch
+    nthreads()
+end
 
 struct MarkovParams
     p01::Float64
@@ -32,21 +39,32 @@ function stationary_state1_probability(params::MarkovParams)::Float64
 end
 
 function simulate_state1_frequency(params::MarkovParams, rng::AbstractRNG)::Vector{Float64}
-    state1_counts = zeros(Int64, params.n_steps + 1)
+    _ = rng
+    nslots = thread_slot_count()
+    partial_counts = [zeros(Int64, params.n_steps + 1) for _ in 1:nslots]
 
-    for _ in 1:params.n_paths
-        in_state1 = rand(rng) < params.start_state1_probability
-        state1_counts[1] += in_state1 ? 1 : 0
+    @threads for path_idx in 1:params.n_paths
+        tid = threadid()
+        local_counts = partial_counts[tid]
+        local_rng = MersenneTwister(params.rng_seed + path_idx)
+
+        in_state1 = rand(local_rng) < params.start_state1_probability
+        local_counts[1] += in_state1 ? 1 : 0
 
         for t in 1:params.n_steps
-            u = rand(rng)
+            u = rand(local_rng)
             if in_state1
                 in_state1 = !(u < params.p10)
             else
                 in_state1 = (u < params.p01)
             end
-            state1_counts[t + 1] += in_state1 ? 1 : 0
+            local_counts[t + 1] += in_state1 ? 1 : 0
         end
+    end
+
+    state1_counts = zeros(Int64, params.n_steps + 1)
+    for local_counts in partial_counts
+        state1_counts .+= local_counts
     end
 
     return [count / params.n_paths for count in state1_counts]

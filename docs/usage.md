@@ -8,6 +8,21 @@
   ```
 - Configure parameters in the relevant source files or via command-line arguments (if supported).
 
+### Performance: Multi-Core and NUMA
+- For best throughput, start Julia with all available threads:
+  ```sh
+  julia --threads auto --project=. src/start.jl <command> <args...>
+  ```
+- Add `--perf` to print wall-time and thread context for a run:
+  ```sh
+  julia --threads auto --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42 --perf
+  ```
+- The simulation-heavy theorem modules use thread-parallel Monte Carlo loops.
+- Optional NUMA pinning on server hardware:
+  - Install `ThreadPinning.jl`
+  - Set environment variable `JFP_ENABLE_NUMA=1`
+  - Then launch the same command with `--threads auto`
+
 ## Graphical User Interface (GUI)
 - Launch the GUI (requires Python and PySide6):
   ```sh

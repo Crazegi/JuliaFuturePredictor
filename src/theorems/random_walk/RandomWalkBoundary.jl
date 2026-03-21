@@ -3,6 +3,7 @@ module RandomWalkBoundary
 using Random
 using Statistics
 using Plots
+using Base.Threads
 
 include(joinpath(@__DIR__, "..", "..", "tools", "ReportWriter.jl"))
 
@@ -65,7 +66,6 @@ function run_simulation(
     validate(params)
     mkpath(outdir)
 
-    rng = MersenneTwister(params.rng_seed)
     trajectories = Vector{Vector{Int64}}(undef, params.n_paths)
     outcomes = Vector{Bool}(undef, params.n_paths)
     durations = Vector{Int64}(undef, params.n_paths)
@@ -75,16 +75,16 @@ function run_simulation(
         println("Simulation progress: 0% (0/$(params.n_paths))")
     end
 
-    for i in 1:params.n_paths
+    @threads for i in 1:params.n_paths
+        rng = MersenneTwister(params.rng_seed + i)
         path, reached_upper, steps = run_single_path(params, rng)
         trajectories[i] = path
         outcomes[i] = reached_upper
         durations[i] = steps
+    end
 
-        if show_progress && params.n_paths >= 20 && (i % progress_stride == 0 || i == params.n_paths)
-            pct = round(Int, (100.0 * i) / params.n_paths)
-            println("Simulation progress: $(pct)% ($(i)/$(params.n_paths))")
-        end
+    if show_progress && params.n_paths >= 20
+        println("Simulation progress: 100% ($(params.n_paths)/$(params.n_paths)) using $(nthreads()) threads")
     end
 
     win_prob = mean(outcomes)

@@ -3,10 +3,17 @@ module SecretaryOracle
 using Random
 using Statistics
 using Plots
+using Base.Threads
 
 include(joinpath(@__DIR__, "..", "..", "tools", "ReportWriter.jl"))
 
 export SecretaryParams, run_oracle, validate
+
+thread_slot_count() = try
+    nthreads(:default) + nthreads(:interactive)
+catch
+    nthreads()
+end
 
 struct SecretaryParams
     n_candidates::Int64
@@ -45,11 +52,14 @@ function theoretical_curve(n_candidates::Int64)::Tuple{Vector{Int64}, Vector{Flo
     return reject_counts, reject_fractions, success_probabilities
 end
 
-function simulate_success_probability(reject_count::Int64, n_candidates::Int64, n_trials::Int64, rng::AbstractRNG)::Float64
-    successes = 0
+function simulate_success_probability(reject_count::Int64, n_candidates::Int64, n_trials::Int64, rng::AbstractRNG, base_seed::Int64)::Float64
+    _ = rng
+    successes_per_thread = zeros(Int64, thread_slot_count())
 
-    for _ in 1:n_trials
-        perm = randperm(rng, n_candidates)
+    @threads for trial_idx in 1:n_trials
+        tid = threadid()
+        local_rng = MersenneTwister(base_seed + trial_idx)
+        perm = randperm(local_rng, n_candidates)
         best_seen = 0
         chosen = 0
 
@@ -68,9 +78,10 @@ function simulate_success_probability(reject_count::Int64, n_candidates::Int64, 
             chosen = perm[end]
         end
 
-        successes += (chosen == n_candidates) ? 1 : 0
+        successes_per_thread[tid] += (chosen == n_candidates) ? 1 : 0
     end
 
+    successes = sum(successes_per_thread)
     return successes / n_trials
 end
 
@@ -95,7 +106,7 @@ function run_oracle(
     asymptotic_success = 1.0 / exp(1)
 
     rng = MersenneTwister(params.rng_seed)
-    empirical_success = simulate_success_probability(best_reject_count, params.n_candidates, params.n_trials, rng)
+    empirical_success = simulate_success_probability(best_reject_count, params.n_candidates, params.n_trials, rng, params.rng_seed)
 
     plt = plot(
         reject_fractions,

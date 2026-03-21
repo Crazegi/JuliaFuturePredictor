@@ -113,6 +113,15 @@ julia src/start.jl
 julia --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42
 ```
 - See `src/core/app.jl` for all available commands and options.
+- For maximum CPU usage, run with `--threads auto`.
+
+```sh
+julia --threads auto --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42
+```
+
+```sh
+julia --threads auto --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42 --perf
+```
 
 ### 3. Try the Coupon Collector & Organizer
 ```sh

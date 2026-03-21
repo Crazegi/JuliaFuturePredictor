@@ -4,10 +4,17 @@ using Random
 using Statistics
 using Distributions
 using Plots
+using Base.Threads
 
 include(joinpath(@__DIR__, "..", "..", "tools", "ReportWriter.jl"))
 
 export BranchingParams, run_oracle, validate
+
+thread_slot_count() = try
+    nthreads(:default) + nthreads(:interactive)
+catch
+    nthreads()
+end
 
 struct BranchingParams
     offspring_mean::Float64
@@ -46,16 +53,23 @@ function theoretical_extinction_probability(mu::Float64)::Float64
 end
 
 function simulate_branching(params::BranchingParams, rng::AbstractRNG)::Tuple{Vector{Float64}, Vector{Float64}, Float64}
+    _ = rng
     n_g = params.n_generations
-    mean_population = zeros(Float64, n_g + 1)
-    extinction_generation_counts = zeros(Int64, n_g + 1)
-    survived_horizon = 0
+    nslots = thread_slot_count()
+    partial_mean = [zeros(Float64, n_g + 1) for _ in 1:nslots]
+    partial_ext = [zeros(Int64, n_g + 1) for _ in 1:nslots]
+    partial_survived = zeros(Int64, nslots)
 
-    for _ in 1:params.n_lineages
+    @threads for lineage_idx in 1:params.n_lineages
+        tid = threadid()
+        local_mean = partial_mean[tid]
+        local_ext = partial_ext[tid]
+        local_rng = MersenneTwister(params.rng_seed + lineage_idx)
+
         pop = params.start_population
         ext_gen = -1
 
-        mean_population[1] += pop
+        local_mean[1] += pop
         if pop == 0
             ext_gen = 0
         end
@@ -63,20 +77,28 @@ function simulate_branching(params::BranchingParams, rng::AbstractRNG)::Tuple{Ve
         for g in 1:n_g
             if pop > 0
                 # Poisson branching can be sampled as Poisson(mu * current_population).
-                pop = rand(rng, Poisson(params.offspring_mean * pop))
+                pop = rand(local_rng, Poisson(params.offspring_mean * pop))
                 if pop == 0 && ext_gen < 0
                     ext_gen = g
                 end
             end
-            mean_population[g + 1] += pop
+            local_mean[g + 1] += pop
         end
 
         if ext_gen >= 0
-            extinction_generation_counts[ext_gen + 1] += 1
+            local_ext[ext_gen + 1] += 1
         else
-            survived_horizon += 1
+            partial_survived[tid] += 1
         end
     end
+
+    mean_population = zeros(Float64, n_g + 1)
+    extinction_generation_counts = zeros(Int64, n_g + 1)
+    for tid in 1:nslots
+        mean_population .+= partial_mean[tid]
+        extinction_generation_counts .+= partial_ext[tid]
+    end
+    survived_horizon = sum(partial_survived)
 
     mean_population ./= params.n_lineages
 
