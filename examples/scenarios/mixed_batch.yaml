@@ -1,0 +1,40 @@
+scenario:
+  name: mixed_theorem_batch
+  description: Multi-theorem scenario run through the YAML DSL
+  runs:
+    - id: random_walk_baseline
+      theorem: random_walk
+      params:
+        start_level: 25
+        target_level: 50
+        up_step_probability: 0.49
+        number_of_simulations: 300
+        max_steps_per_simulation: 200
+        random_seed: 20260320
+      output:
+        directory: output
+        name: mixed_random_walk
+
+    - id: viral_trend_baseline
+      theorem: viral_trend
+      params:
+        spread_rate: 0.45
+        recovery_rate: 0.12
+        start_susceptible: 0.99
+        start_infected: 0.01
+        start_recovered: 0.0
+        days_to_simulate: 40
+        time_step_days: 0.25
+      output:
+        directory: output
+        name: mixed_viral_trend
+
+    - id: secretary_baseline
+      theorem: secretary_theorem
+      params:
+        number_of_candidates: 100
+        number_of_trials: 10000
+        random_seed: 20260320
+      output:
+        directory: output
+        name: mixed_secretary

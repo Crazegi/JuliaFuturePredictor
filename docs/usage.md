@@ -8,6 +8,17 @@
   ```
 - Configure parameters in the relevant source files or via command-line arguments (if supported).
 
+### Scenario DSL (YAML batch runs)
+- Run one YAML file that defines multiple theorem runs:
+  ```sh
+  julia --project=. src/start.jl scenario examples/scenarios/minimal_batch.yaml
+  ```
+- Optional overrides:
+  - `--outdir <folder>` sets output directory for all runs in the scenario.
+  - `--name <prefix>` prefixes run filenames when a run does not define `output.name`.
+- Scenario examples are in `examples/scenarios/`.
+- Supported theorem keys in YAML: `random_walk`, `viral_trend`, `wait_time`, `markov_chain`, `branching_process`, `bayesian_update`, `secretary_theorem`.
+
 ### Performance: Multi-Core and NUMA
 - For best throughput, start Julia with all available threads:
   ```sh

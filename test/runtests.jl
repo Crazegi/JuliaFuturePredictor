@@ -6,6 +6,7 @@ include(joinpath(@__DIR__, "..", "src", "tools", "DataIngestor.jl"))
 include(joinpath(@__DIR__, "..", "src", "theorems", "markov", "MarkovChainOracle.jl"))
 include(joinpath(@__DIR__, "..", "src", "theorems", "branching", "BranchingProcessOracle.jl"))
 include(joinpath(@__DIR__, "..", "src", "theorems", "bayesian", "BayesianUpdateOracle.jl"))
+include(joinpath(@__DIR__, "..", "src", "core", "app.jl"))
 
 @testset "ReportWriter" begin
     mktempdir() do dir
@@ -52,4 +53,15 @@ end
 
     @test isnothing(BayesianUpdateOracle.validate(BayesianUpdateOracle.BayesianParams(2.0, 2.0, 3, 4, 1000, 42)))
     @test_throws ArgumentError BayesianUpdateOracle.validate(BayesianUpdateOracle.BayesianParams(0.0, 2.0, 3, 4, 1000, 42))
+end
+
+@testset "Scenario DSL Batch Run" begin
+    mktempdir() do dir
+        scenario_path = joinpath(@__DIR__, "..", "examples", "scenarios", "minimal_batch.yaml")
+        run_scenario([scenario_path, "--outdir", dir, "--name", "test_scenario"])
+
+        @test isfile(joinpath(dir, "minimal_batch_scenario_summary.txt"))
+        @test isfile(joinpath(dir, "minimal_batch_scenario_results.csv"))
+        @test isfile(joinpath(dir, "run_history.csv"))
+    end
 end

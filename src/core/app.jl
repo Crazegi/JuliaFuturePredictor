@@ -63,6 +63,8 @@ function load_secretary_module()::Nothing
     return nothing
 end
 
+include(joinpath(@__DIR__, "scenario_dsl.jl"))
+
 function default_run_name(prefix::AbstractString)::String
     return string(prefix, "_", Dates.format(now(), "yyyymmdd_HHMMSS"))
 end
@@ -93,7 +95,7 @@ end
 
 function usage()::Nothing
     println("Julia Future Predictor")
-    println("This tool has 8 commands.")
+    println("This tool has 9 commands.")
     println()
     println("1) random_walk (alias: gamblers_ruin)")
     println("   Purpose: Simulate many random paths and estimate chance of hitting boundaries.")
@@ -150,6 +152,13 @@ function usage()::Nothing
     println("   julia --project=. src/start.jl secretary_theorem <number_of_candidates> [number_of_trials] [random_seed] [--outdir <folder>] [--name <base_filename>]")
     println("   Example:")
     println("   julia --project=. src/start.jl secretary_theorem 100 30000 42")
+    println()
+    println("9) scenario")
+    println("   Purpose: Run a YAML scenario file with one or more theorem runs.")
+    println("   Command:")
+    println("   julia --project=. src/start.jl scenario <scenario_file.yaml> [--outdir <folder>] [--name <run_name_prefix>]")
+    println("   Example:")
+    println("   julia --project=. src/start.jl scenario examples/scenarios/minimal_batch.yaml --outdir output")
     println()
     println("Tip: Use --help to print this guide anytime.")
     println("Tip: Run with no command to start interactive beginner mode.")
@@ -830,6 +839,8 @@ function main(args::Vector{String} = ARGS)::Nothing
             run_data_ingest(cmd_args)
         elseif cmd == "secretary_theorem"
             run_secretary_theorem(cmd_args)
+        elseif cmd == "scenario"
+            run_scenario(cmd_args)
         else
             error("Unknown command '$(cmd)'. Use --help to see available commands.")
         end

@@ -123,6 +123,7 @@ SUPPORTED_PREVIEW_EXT = {".txt", ".csv", ".log", ".md", ".jl"}
 IMAGE_EXT = {".png", ".gif", ".jpg", ".jpeg"}
 HTML_EXT = {".html", ".htm", ".svg"}
 SETTINGS_FILE = "modern_gui_settings.json"
+SCENARIO_FILE_FILTER = "Scenario Files (*.yaml *.yml)"
 
 
 def get_repo_root() -> Path:
@@ -604,6 +605,31 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
             self.tab_widget.addTab(tab, cfg["label"])
             self.field_controls[model] = controls
 
+        scenario_tab = QtWidgets.QWidget()
+        scenario_layout = QtWidgets.QFormLayout(scenario_tab)
+        scenario_layout.setContentsMargins(12, 12, 12, 12)
+        scenario_layout.setHorizontalSpacing(10)
+        scenario_layout.setVerticalSpacing(8)
+        scenario_layout.setLabelAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
+        scenario_layout.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+
+        scenario_path_row = QtWidgets.QHBoxLayout()
+        scenario_path_row.setSpacing(6)
+        self.scenario_file = QtWidgets.QLineEdit()
+        self.scenario_file.setPlaceholderText(str(get_repo_root() / "examples" / "scenarios" / "minimal_batch.yaml"))
+        scenario_browse_button = QtWidgets.QPushButton("Browse")
+        scenario_browse_button.setProperty("role", "secondary")
+        scenario_browse_button.clicked.connect(self._browse_scenario_file)
+        scenario_path_row.addWidget(self.scenario_file)
+        scenario_path_row.addWidget(scenario_browse_button)
+        scenario_layout.addRow("Scenario File:", scenario_path_row)
+
+        run_scenario_btn = QtWidgets.QPushButton("Run Scenario")
+        run_scenario_btn.clicked.connect(self._run_scenario_file)
+        scenario_layout.addRow(run_scenario_btn)
+
+        self.tab_widget.addTab(scenario_tab, "Scenario DSL")
+
         root_layout.addWidget(self.tab_widget)
 
     def _build_log_output(self, root_layout):
@@ -738,6 +764,16 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
         if file:
             line_edit.setText(file)
 
+    def _browse_scenario_file(self):
+        file, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self,
+            "Select Scenario YAML File",
+            str(get_repo_root()),
+            SCENARIO_FILE_FILTER,
+        )
+        if file:
+            self.scenario_file.setText(file)
+
     def _open_output_folder(self):
         target = Path(self.outdir.text()).expanduser()
         target.mkdir(parents=True, exist_ok=True)
@@ -815,6 +851,47 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
 
         self._append_log(f"Running: {' '.join(cmd)}")
         self.statusBar().showMessage(f"Running {model_key}...")
+
+        self.worker = WorkerThread(cmd, get_repo_root())
+        self.worker.append.connect(self._append_log)
+        self.worker.finished_success.connect(self._on_finished)
+        self.worker.finished_error.connect(self._on_error)
+        self.worker.start()
+
+    def _run_scenario_file(self):
+        if self.worker and self.worker.isRunning():
+            self._append_log("A job is already running. Wait or stop first.")
+            return
+
+        julia_exec = self.julia_exec.text().strip() or "julia"
+        outdir = self.outdir.text().strip()
+        run_name = self.run_name.text().strip()
+        scenario_file = self.scenario_file.text().strip()
+
+        if not outdir:
+            self._append_log("Output folder is required.")
+            return
+
+        if not scenario_file:
+            self._append_log("Scenario file is required.")
+            return
+
+        scenario_path = Path(scenario_file).expanduser()
+        if not scenario_path.exists():
+            self._append_log(f"Scenario file not found: {scenario_path}")
+            return
+
+        outdir_path = Path(outdir).expanduser()
+        outdir_path.mkdir(parents=True, exist_ok=True)
+
+        args = ["scenario", str(scenario_path), "--outdir", str(outdir_path)]
+        if run_name:
+            args.extend(["--name", run_name])
+
+        cmd = [julia_exec, "--project=.", str(get_repo_root() / "src" / "start.jl")] + args
+
+        self._append_log(f"Running: {' '.join(cmd)}")
+        self.statusBar().showMessage("Running scenario DSL...")
 
         self.worker = WorkerThread(cmd, get_repo_root())
         self.worker.append.connect(self._append_log)

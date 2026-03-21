@@ -1,0 +1,28 @@
+scenario:
+  name: minimal_batch
+  description: Minimal two-run theorem batch
+  runs:
+    - id: markov_smoke
+      theorem: markov_chain
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_state1_probability: 0.10
+        number_of_steps: 30
+        number_of_paths: 500
+        random_seed: 20260320
+      output:
+        directory: output
+        name: markov_smoke_batch
+
+    - id: wait_time_smoke
+      theorem: wait_time
+      params:
+        arrivals_per_time_unit: 3.2
+        service_per_server_per_time_unit: 4.5
+        number_of_servers: 2
+        max_people_to_plot: 20
+        random_seed: 20260320
+      output:
+        directory: output
+        name: wait_time_smoke_batch
