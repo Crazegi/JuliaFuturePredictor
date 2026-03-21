@@ -78,6 +78,28 @@ python tools/julia_future_predictor_gui.py
 - Click run and watch live logs in the GUI.
 - Use "Open Output" to jump directly to generated files.
 
+#### GUI Highlights
+- Improved styled interface with cleaner layout and stronger visual contrast.
+- Built-in output viewer tab:
+  - Lists generated files in your output folder.
+  - Previews text and CSV files inside the app.
+  - Previews PNG/GIF images directly in the app.
+  - Shows file metadata (size, modified time, path).
+- Quick run naming helper with timestamp button.
+
+#### Build a Windows .exe (Optional)
+From the project root in PowerShell:
+
+```
+powershell -ExecutionPolicy Bypass -File tools/build_gui_exe.ps1 -Clean
+```
+
+After build, the executable is expected at:
+
+```
+dist/JuliaFuturePredictorGUI/JuliaFuturePredictorGUI.exe
+```
+
 ---
 
 ## Output
