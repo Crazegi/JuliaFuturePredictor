@@ -205,6 +205,44 @@ Use this as a practical map from problem type to DSL feature.
 - Need safe preflight checks: `--dry-run`.
 - Need long batch resiliency: `--continue-on-error`.
 
+### Real-World Mini Examples (Each New DSL Feature)
+
+- `templates` + `use`
+  - Real-life example: A hospital uses one standard patient intake form, then each department adds small custom fields.
+  - Useful when: Most runs share 80 to 90 percent of parameters and you only need small per-run overrides.
+
+- `matrix`
+  - Real-life example: A bakery tests every combination of oven temperature and bake time to find the best loaf.
+  - Useful when: You want systematic parameter sweeps across multiple variables.
+
+- `multiverse` (Halton jitter)
+  - Real-life example: An engineer stress-tests a bridge model with many slightly different wind conditions.
+  - Useful when: You need deterministic uncertainty exploration around baseline parameters.
+
+- `when`
+  - Real-life example: A warehouse triggers overtime staffing only if morning orders exceed a threshold.
+  - Useful when: Later runs should execute only if earlier results match a condition.
+
+- `let`
+  - Real-life example: A route planner updates the next stop's departure time based on actual traffic delay.
+  - Useful when: You need to compute and carry forward derived values at runtime.
+
+- `microcode`
+  - Real-life example: A factory PLC applies low-level control logic before the main production cycle starts.
+  - Useful when: You need compact preprocessing logic, bit operations, or register-style transformations before theorem execution.
+
+- Tri-state helpers + `TRICMP`
+  - Real-life example: A credit policy classifies applicants into low, medium, or high risk bands.
+  - Useful when: Binary branching is too coarse and you need three-way routing logic.
+
+- `--dry-run`
+  - Real-life example: A pilot performs a preflight checklist before takeoff.
+  - Useful when: You want to validate schema, expansion, and orchestration without running expensive simulations.
+
+- `--continue-on-error`
+  - Real-life example: A nightly ETL pipeline skips one bad source but still processes the remaining feeds.
+  - Useful when: Large batches should finish as completely as possible even if some runs fail.
+
 Tri-state in one minute:
 
 - `TRICMP` classifies a numeric value into `low`/`middle`/`high` using two cutoffs.
