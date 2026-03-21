@@ -5,7 +5,8 @@ This module introduces a native acceleration layer for compute-heavy simulations
 ## What is included
 - A C++ static library (`jfp_accel`) with a deterministic CPU Monte Carlo example
 - Optional CUDA build path (`JFP_ENABLE_CUDA=ON`)
-- Demo executable (`jfp_accel_demo`) to validate build and API
+- CUDA Monte Carlo kernel implementation with CPU fallback on runtime errors
+- Demo executable (`jfp_accel_demo`) to compare CPU vs CUDA estimates and timing
 
 ## Build (CPU only)
 ```sh
@@ -29,5 +30,5 @@ cmake --build build-cuda --config Release
 - Keep CPU fallback path for portability
 
 ## Notes
-- Current CUDA entrypoint is a placeholder delegating to CPU logic.
-- This scaffold is intended to establish build/runtime boundaries before kernel optimization work.
+- The CUDA implementation uses a deterministic splitmix64-based sampler per sample index.
+- If CUDA allocation/launch/synchronization fails, the API safely falls back to CPU.
