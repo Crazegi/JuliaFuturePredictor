@@ -171,6 +171,8 @@ This installer creates:
 - CI workflow: [ .github/workflows/ci.yml ](.github/workflows/ci.yml)
 - Release workflow (tag `v*.*.*`): [ .github/workflows/release.yml ](.github/workflows/release.yml)
 - Dependabot updates: [ .github/dependabot.yml ](.github/dependabot.yml)
+- CodeQL security scan: [ .github/workflows/codeql.yml ](.github/workflows/codeql.yml)
+- Snyk security scan: [ .github/workflows/snyk.yml ](.github/workflows/snyk.yml)
 - Security policy: [ SECURITY.md ](SECURITY.md)
 - Changelog and semantic versioning baseline: [ CHANGELOG.md ](CHANGELOG.md)
 - Julia tests: [ test/runtests.jl ](test/runtests.jl)
