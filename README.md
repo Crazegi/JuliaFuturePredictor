@@ -1,9 +1,32 @@
-# Julia Future Predictor
+<h1 align="center">Julia Future Predictor</h1>
 
-[![CI](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/ci.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/codeql.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/codeql.yml)
-[![Snyk](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/snyk.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/snyk.yml)
-[![Release](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/release.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/release.yml)
+<p align="center">
+  <a href="https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/ci.yml"><img src="https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/codeql.yml"><img src="https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
+  <a href="https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/snyk.yml"><img src="https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/snyk.yml/badge.svg" alt="Snyk"></a>
+  <a href="https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/release.yml"><img src="https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/release.yml/badge.svg" alt="Release"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Language-Julia-9558B2?logo=julia&logoColor=white" alt="Julia">
+  <img src="https://img.shields.io/badge/GUI-Python-3776AB?logo=python&logoColor=white" alt="Python GUI">
+  <img src="https://img.shields.io/badge/Scenario-DSL-0E9F6E" alt="Scenario DSL">
+  <img src="https://img.shields.io/badge/Outputs-CSV%20%7C%20PNG%20%7C%20SVG%20%7C%20HTML-F97316" alt="Outputs">
+  <img src="https://img.shields.io/badge/Focus-Reproducible%20Simulation-2563EB" alt="Focus">
+</p>
+
+<p align="center">
+  A theorem simulation toolkit with a CLI, a modern Python GUI, and a declarative YAML Scenario DSL for reproducible multi-run experimentation.
+</p>
+
+## Quick Navigation
+
+[![Install](https://img.shields.io/badge/Go-Installation-16A34A)](#installation)
+[![Quick Start](https://img.shields.io/badge/Go-Quick%20Start-2563EB)](#quick-start)
+[![Scenario DSL](https://img.shields.io/badge/Go-Scenario%20DSL-0E9F6E)](#scenario-dsl-quick-start)
+[![CLI](https://img.shields.io/badge/Go-CLI%20Commands-7C3AED)](#cli-commands)
+[![GUI](https://img.shields.io/badge/Go-GUI%20Workflow-0891B2)](#gui-workflow)
+[![Docs](https://img.shields.io/badge/Go-Documentation-F59E0B)](#documentation-map)
 
 Julia Future Predictor is a theorem simulation toolkit with three ways to run models:
 
@@ -12,6 +35,18 @@ Julia Future Predictor is a theorem simulation toolkit with three ways to run mo
 - A declarative YAML scenario language for reproducible multi-run batches.
 
 The Scenario DSL is now a first-class workflow, so you can define and orchestrate experiments without writing Julia or Python code.
+
+## Architecture at a Glance
+
+```mermaid
+flowchart LR
+  A[CLI Commands] --> D[Runtime Core]
+  B[Python GUI] --> D
+  C[Scenario YAML DSL] --> D
+  D --> E[Theorem Engines]
+  E --> F[Artifacts: PNG/SVG/CSV/TXT/HTML]
+  D --> G[Scenario Summary + Results CSV]
+```
 
 ## Why This Project
 
@@ -35,6 +70,18 @@ The Scenario DSL lets you define many theorem runs in one YAML file and execute 
 - Tri-state semantics (`low`, `middle`, `high`) in expressions and microcode.
 - Dry-run planning, tag filtering, and continue-on-error controls.
 - Aggregate scenario summary and results CSV output.
+
+### Feature Matrix
+
+| Capability | What It Does | Primary Benefit |
+|---|---|---|
+| ![Validation](https://img.shields.io/badge/Validation-Strict-16A34A) | Validates schema and theorem parameters early | Fewer runtime failures |
+| ![Templates](https://img.shields.io/badge/Templates-Reusable-2563EB) | Shares run defaults and allows local overrides | Less duplication |
+| ![Matrix](https://img.shields.io/badge/Matrix-Cartesian-F97316) | Expands parameter grids into multiple runs | Systematic sweeps |
+| ![Multiverse](https://img.shields.io/badge/Multiverse-Halton%20Jitter-0E9F6E) | Creates deterministic perturbation sets | Robustness analysis |
+| ![Orchestration](https://img.shields.io/badge/Orchestration-when%20%2B%20let-7C3AED) | Gates and mutates runs from earlier outcomes | Adaptive pipelines |
+| ![Microcode](https://img.shields.io/badge/Microcode-Preprocessor-DC2626) | Computes low-level derived values pre-run | Powerful preprocessing |
+| ![Tri-State](https://img.shields.io/badge/Tri--State-low%2Fmiddle%2Fhigh-0891B2) | Supports 3-way decision logic | Richer branching |
 
 ### Why These Upgrades Matter
 
@@ -95,6 +142,37 @@ Primary docs:
 - [Documentation Map](#documentation-map)
 - [Contributing](#contributing)
 - [License](#license)
+
+## Command Cookbook
+
+<details>
+<summary><strong>Common execution patterns</strong></summary>
+
+Run a single theorem quickly:
+
+```bash
+julia --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42
+```
+
+Validate scenario only (safe preflight):
+
+```bash
+julia --project=. src/start.jl scenario examples/scenarios/tri_state_system.yaml --outdir output --dry-run
+```
+
+Execute scenario and continue after failures:
+
+```bash
+julia --project=. src/start.jl scenario examples/scenarios/mixed_batch.yaml --outdir output --continue-on-error
+```
+
+Run only smoke-tagged scenarios:
+
+```bash
+julia --project=. src/start.jl scenario examples/scenarios/expression_orchestration.yaml --only-tag smoke --tag-mode any
+```
+
+</details>
 
 ## Project Layout
 
