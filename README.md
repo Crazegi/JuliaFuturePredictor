@@ -1,0 +1,102 @@
+# Julia Future Predictor & Theorem Playground
+
+A modern, beginner-friendly Julia toolkit for probability, queueing, and simulation experiments. Includes interactive CLI tools, fun Monte Carlo demos, and automated file organization for theorem-related projects.
+
+---
+
+## Features
+
+- **Interactive CLI**: Run probability simulations and queueing models with plain-language prompts or command-line arguments.
+- **Modular Theorem Library**: Each major theorem/model is in its own folder for clarity and easy extension.
+- **Fun Monte Carlo Zone**: Try the Coupon Collector simulation and see real-world stats for collecting all unique items.
+- **Automated File Organizer**: Instantly sort theorem-related files into concept folders.
+- **Rich Output**: Every run saves charts, CSVs, summaries, and a beautiful HTML dashboard.
+
+---
+
+## Project Structure
+
+```
+JuliaFuturePredictor/
+├── src/
+│   ├── start.jl                # Main entrypoint (run this!)
+│   ├── core/
+│   │   └── app.jl              # CLI logic and simulation dispatcher
+│   ├── theorems/
+│   │   ├── random_walk/
+│   │   │   ├── RandomWalkBoundary.jl
+│   │   │   └── GamblersRuin.jl
+│   │   ├── epidemic/
+│   │   │   └── ViralTrend.jl
+│   │   ├── queueing/
+│   │   │   └── WaitTimeOracle.jl
+│   │   └── collection/
+│   │       └── coupon_collector_and_theorem_organizer.jl
+│   ├── Coupon_Collector/
+│   │   └── temp_validate_coupon.jl
+│   └── tools/
+├── output/                     # All generated charts, CSVs, and reports
+├── Project.toml, Manifest.toml  # Julia environment files
+```
+
+---
+
+## Quick Start
+
+### 1. Run the Interactive CLI
+
+```
+julia --project=. src/start.jl
+```
+- Choose a simulation: random walk, viral trend (SIR), or queue wait time.
+- Follow the prompts for a beginner-friendly experience.
+
+### 2. Run a Simulation Directly
+
+```
+julia --project=. src/start.jl random_walk 25 50 0.49 300 400 42
+julia --project=. src/start.jl viral_trend 0.45 0.12 0.99 0.01 0.0 120 0.25
+julia --project=. src/start.jl wait_time 3.2 4.5 2 30
+```
+- Use `--outdir` and `--name` to customize output folder and file base name.
+
+### 3. Try the Coupon Collector & Organizer
+
+```
+julia --project=. src/theorems/collection/coupon_collector_and_theorem_organizer.jl
+```
+- Simulates the classic coupon collector problem.
+- Organizes theorem-related files into concept folders.
+
+---
+
+## Output
+- Each run saves:
+  - PNG and SVG charts
+  - CSV data
+  - Summary text
+  - Rich HTML dashboard (open in your browser!)
+  - All files go to the `output/` folder by default
+
+---
+
+## Extending
+- Add new theorems or models as new folders/files under `src/theorems/`.
+- Use the existing folder structure as a template for new concepts.
+
+---
+
+## Requirements
+- Julia 1.10+
+- [Plots.jl](https://github.com/JuliaPlots/Plots.jl), [Statistics](https://docs.julialang.org/en/v1/stdlib/Statistics/), [Random](https://docs.julialang.org/en/v1/stdlib/Random/), [DifferentialEquations.jl](https://github.com/SciML/DifferentialEquations.jl) (see Project.toml)
+
+---
+
+## License
+MIT
+
+---
+
+## Credits
+- Created by Cayman and contributors.
+- Powered by Julia, for science and fun!
