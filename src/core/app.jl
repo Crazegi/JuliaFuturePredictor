@@ -7,21 +7,21 @@ end
 
 function load_random_walk_module()::Nothing
     if !isdefined(Main, :RandomWalkBoundary)
-        include("RandomWalkBoundary.jl")
+        include(joinpath(@__DIR__, "..", "theorems", "random_walk", "RandomWalkBoundary.jl"))
     end
     return nothing
 end
 
 function load_viral_trend_module()::Nothing
     if !isdefined(Main, :ViralTrend)
-        include("ViralTrend.jl")
+        include(joinpath(@__DIR__, "..", "theorems", "epidemic", "ViralTrend.jl"))
     end
     return nothing
 end
 
 function load_wait_time_module()::Nothing
     if !isdefined(Main, :WaitTimeOracle)
-        include("WaitTimeOracle.jl")
+        include(joinpath(@__DIR__, "..", "theorems", "queueing", "WaitTimeOracle.jl"))
     end
     return nothing
 end
@@ -37,27 +37,27 @@ function usage()::Nothing
     println("1) random_walk (alias: gamblers_ruin)")
     println("   Purpose: Simulate many random paths and estimate chance of hitting boundaries.")
     println("   Command:")
-    println("   julia --project=. src/app.jl random_walk <start_level> <target_level> <up_step_probability> <number_of_simulations> <max_steps_per_simulation> [random_seed] [--outdir <folder>] [--name <base_filename>]")
+    println("   julia --project=. src/start.jl random_walk <start_level> <target_level> <up_step_probability> <number_of_simulations> <max_steps_per_simulation> [random_seed] [--outdir <folder>] [--name <base_filename>]")
     println("   Example:")
-    println("   julia --project=. src/app.jl random_walk 25 50 0.49 300 400 42")
+    println("   julia --project=. src/start.jl random_walk 25 50 0.49 300 400 42")
     println()
     println("2) viral_trend")
     println("   Purpose: Predict how a trend spreads and fades over time (SIR model).")
     println("   Command:")
-    println("   julia --project=. src/app.jl viral_trend <spread_rate> <recovery_rate> <start_susceptible> <start_infected> <start_recovered> <days_to_simulate> [time_step_days] [--outdir <folder>] [--name <base_filename>]")
+    println("   julia --project=. src/start.jl viral_trend <spread_rate> <recovery_rate> <start_susceptible> <start_infected> <start_recovered> <days_to_simulate> [time_step_days] [--outdir <folder>] [--name <base_filename>]")
     println("   Example:")
-    println("   julia --project=. src/app.jl viral_trend 0.45 0.12 0.99 0.01 0.0 120 0.25")
+    println("   julia --project=. src/start.jl viral_trend 0.45 0.12 0.99 0.01 0.0 120 0.25")
     println()
     println("3) wait_time")
     println("   Purpose: Estimate queue wait times and queue-size probabilities.")
     println("   Command:")
-    println("   julia --project=. src/app.jl wait_time <arrivals_per_time_unit> <service_per_server_per_time_unit> [number_of_servers] [max_people_to_plot] [--outdir <folder>] [--name <base_filename>]")
+    println("   julia --project=. src/start.jl wait_time <arrivals_per_time_unit> <service_per_server_per_time_unit> [number_of_servers] [max_people_to_plot] [--outdir <folder>] [--name <base_filename>]")
     println("   Example:")
-    println("   julia --project=. src/app.jl wait_time 3.2 4.5 2 30")
+    println("   julia --project=. src/start.jl wait_time 3.2 4.5 2 30")
     println()
     println("Tip: Use --help to print this guide anytime.")
     println("Tip: Run with no command to start interactive beginner mode.")
-    println("Tip: You can also run: julia --project=. src/app.jl interactive")
+    println("Tip: You can also run: julia --project=. src/start.jl interactive")
     println("Tip: Optional output flags for non-interactive mode: --outdir <folder>, --name <base_filename>")
     println("Tip: Each run saves charts (.png/.svg), a summary text file, CSV data, and a rich HTML report into the output folder.")
     return nothing
@@ -280,21 +280,54 @@ function run_interactive_wait_time()::Nothing
 
     queue_item_name = prompt_text("what_is_waiting", "What is waiting in line? (examples: people, jobs, requests)", default = "people")
     time_unit = prompt_text("time_unit", "Time unit for rates and waits (examples: minutes, hours, days)", default = "time unit")
-
-    arrivals_per_time_unit = prompt_float64("arrivals_per_time_unit", "Average incoming jobs/people per time unit")
-    service_per_server_per_time_unit = prompt_float64("service_per_server_per_time_unit", "Average completed jobs per server per time unit")
-    number_of_servers = prompt_int64("number_of_servers", "How many servers/workers are serving", default = Int64(1))
-    max_people_to_plot = prompt_int64("max_people_to_plot", "Largest people count to show on bar chart", default = Int64(25))
     outdir, base_filename = prompt_output_config("wait_time")
 
-    println()
-    println("Running Wait Time with your inputs...")
     load_wait_time_module()
     wt_mod = Base.invokelatest(getfield, Main, :WaitTimeOracle)
     wt_ctor = Base.invokelatest(getfield, wt_mod, :QueueParams)
     wt_run = Base.invokelatest(getfield, wt_mod, :run_oracle)
-    params = Base.invokelatest(wt_ctor, arrivals_per_time_unit, service_per_server_per_time_unit, number_of_servers, max_people_to_plot)
-    Base.invokelatest(wt_run, params; queue_item_name = queue_item_name, time_unit = time_unit, outdir = outdir, base_filename = base_filename)
+    wt_validate = Base.invokelatest(getfield, wt_mod, :validate)
+
+    while true
+        arrivals_per_time_unit = prompt_float64("arrivals_per_time_unit", "Average incoming jobs/people per time unit")
+        service_per_server_per_time_unit = prompt_float64("service_per_server_per_time_unit", "Average completed jobs per server per time unit")
+        number_of_servers = prompt_int64("number_of_servers", "How many servers/workers are serving", default = Int64(1))
+        max_people_to_plot = prompt_int64("max_people_to_plot", "Largest people count to show on bar chart", default = Int64(25))
+
+        if arrivals_per_time_unit >= number_of_servers * service_per_server_per_time_unit
+            minimum_servers = floor(Int64, arrivals_per_time_unit / service_per_server_per_time_unit) + 1
+            minimum_service_per_server = arrivals_per_time_unit / number_of_servers
+            println()
+            println("That queue setup is unstable, so wait time would grow without limit.")
+            println("Need: arrivals_per_time_unit < number_of_servers * service_per_server_per_time_unit")
+            println("Try either:")
+            println("  - Increase servers to at least $(minimum_servers)")
+            println("  - Or increase service rate per server to greater than $(round(minimum_service_per_server, digits = 6))")
+            println("Let's enter these queue numbers again.")
+            println()
+            continue
+        end
+
+        params = Base.invokelatest(wt_ctor, arrivals_per_time_unit, service_per_server_per_time_unit, number_of_servers, max_people_to_plot)
+
+        try
+            Base.invokelatest(wt_validate, params)
+            println()
+            println("Running Wait Time with your inputs...")
+            Base.invokelatest(wt_run, params; queue_item_name = queue_item_name, time_unit = time_unit, outdir = outdir, base_filename = base_filename)
+            return nothing
+        catch err
+            if err isa ArgumentError
+                println()
+                println("Input issue: $(err)")
+                println("Please enter the queue numbers again.")
+                println()
+            else
+                rethrow(err)
+            end
+        end
+    end
+
     return nothing
 end
 
@@ -426,4 +459,6 @@ function main(args::Vector{String} = ARGS)::Nothing
     return nothing
 end
 
-main()
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end
