@@ -359,11 +359,11 @@ class FuturePredictorGUI:
         self.markov_validation_var.set(message)
         if is_valid:
             self.markov_validation_label.configure(style="Valid.TLabel")
-            if self.process is None:
+            if self.process is None and hasattr(self, "run_mk_btn"):
                 self.run_mk_btn.configure(state="normal")
         else:
             self.markov_validation_label.configure(style="Error.TLabel")
-            if self.process is None:
+            if self.process is None and hasattr(self, "run_mk_btn"):
                 self.run_mk_btn.configure(state="disabled")
 
     def _build_log_tab(self, parent: ttk.Frame) -> None:
