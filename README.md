@@ -199,6 +199,13 @@ See [docs/output_files.md](docs/output_files.md) for details.
 - Use the existing folder structure as a template for new concepts.
 - Register new modules in `src/core/app.jl`.
 
+### Experimental Runtime Upgrades
+
+- Go batch runner: `experimental/go-runner/`
+- C++/CUDA acceleration scaffold: `experimental/cpp-cuda/`
+
+These are optional tracks for teams that want orchestration in Go and native acceleration with C++/CUDA.
+
 ---
 
 ## Requirements

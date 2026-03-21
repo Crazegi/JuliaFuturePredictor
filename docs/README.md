@@ -12,10 +12,12 @@ Welcome to the documentation for JuliaFuturePredictor! This folder contains deta
 - [data_flow.md](data_flow.md): Data flow and file structure
 - [theorems.md](theorems.md): Mathematical background and theorem explanations
 - [tools.md](tools.md): Utility scripts and tools
+- [tools.md](tools.md): Utility scripts, plus experimental Go and C++/CUDA upgrade paths
 - [output_files.md](output_files.md): Description of output files and their formats
 - [faq.md](faq.md): Frequently asked questions
 - [contributing.md](contributing.md): How to contribute to the project
 - [glossary.md](glossary.md): Glossary of terms
+- [experimental_runtimes.md](experimental_runtimes.md): Go orchestrator and C++/CUDA acceleration tracks
 
 ---
 

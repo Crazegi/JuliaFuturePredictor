@@ -10,4 +10,10 @@
 ## Output Analysis
 - Output files in `output/` can be analyzed with external tools (Excel, Python, R, etc.)
 
+## Experimental Language Upgrades
+- `experimental/go-runner/`: Go HTTP service for batch orchestration of Julia runs
+- `experimental/cpp-cuda/`: C++ static library with optional CUDA path for acceleration
+
+These modules are intentionally isolated so they can evolve without disrupting the primary Julia + Python workflow.
+
 See [output_files.md](output_files.md) for output file details.
