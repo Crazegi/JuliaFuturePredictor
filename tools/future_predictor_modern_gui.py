@@ -7,13 +7,35 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+
+def _env_truthy(name: str) -> bool:
+    return os.environ.get(name, "0").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_float(name: str, default: float, minimum: float, maximum: float) -> float:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return max(minimum, min(maximum, value))
+
+
+FORCE_DISABLE_WEBENGINE = _env_truthy("JFP_GUI_DISABLE_WEBENGINE")
+GUI_SCALE = _env_float("JFP_GUI_SCALE", 1.0, 0.85, 1.75)
+
 try:
     from PySide6 import QtWebEngineWidgets
 
-    HAS_WEBENGINE = True
+    HAS_WEBENGINE = not FORCE_DISABLE_WEBENGINE
 except ImportError:
     QtWebEngineWidgets = None
     HAS_WEBENGINE = False
+
+if FORCE_DISABLE_WEBENGINE:
+    QtWebEngineWidgets = None
 
 MODEL_CONFIGS = {
     "random_walk": {
@@ -107,6 +129,10 @@ def get_repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def format_field_label(raw: str) -> str:
+    return raw.replace("_", " ").strip().title() + ":"
+
+
 class WorkerThread(QtCore.QThread):
     append = QtCore.Signal(str)
     finished_success = QtCore.Signal(str)
@@ -169,9 +195,10 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
         super().__init__()
 
         self._debug_enabled = os.environ.get("JFP_GUI_DEBUG_STARTUP", "0") == "1"
+        self._ui_scale = GUI_SCALE
 
         self.setWindowTitle("Julia Future Predictor (Modern UI)")
-        self.setMinimumSize(1100, 760)
+        self.setMinimumSize(int(1100 * self._ui_scale), int(760 * self._ui_scale))
 
         self.repo_root = get_repo_root()
         self.worker: WorkerThread | None = None
@@ -180,10 +207,13 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
         self.current_theme = self.settings.get("theme", "Fluent Dark")
 
         self.central_widget = QtWidgets.QWidget()
+        self.central_widget.setObjectName("MainSurface")
         self.setCentralWidget(self.central_widget)
         self._apply_theme(self.current_theme)
 
         root_layout = QtWidgets.QVBoxLayout(self.central_widget)
+        root_layout.setContentsMargins(14, 12, 14, 12)
+        root_layout.setSpacing(10)
         self._debug("building config panel")
         self._build_config_panel(root_layout)
         self._debug("building model tabs")
@@ -239,31 +269,46 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
 
     def _restore_window_geometry(self):
         window = self.settings.get("window", {})
-        width = int(window.get("width", 1200))
-        height = int(window.get("height", 820))
+        width = int(window.get("width", int(1200 * self._ui_scale)))
+        height = int(window.get("height", int(820 * self._ui_scale)))
         self.resize(width, height)
         if all(key in window for key in ("x", "y")):
             self.move(int(window["x"]), int(window["y"]))
 
     def _apply_theme(self, theme_name: str):
         self.setStyle(QtWidgets.QStyleFactory.create("Fusion"))
-        font = QtGui.QFont("Segoe UI", 10)
+        base_font_size = max(9, int(round(10 * self._ui_scale)))
+        label_px = max(11, int(round(12 * self._ui_scale)))
+        control_px = max(11, int(round(12 * self._ui_scale)))
+        button_py = max(6, int(round(7 * self._ui_scale)))
+        button_px = max(10, int(round(12 * self._ui_scale)))
+        tab_py = max(7, int(round(8 * self._ui_scale)))
+        tab_px = max(12, int(round(14 * self._ui_scale)))
+
+        font = QtGui.QFont("Segoe UI", base_font_size)
         app = QtWidgets.QApplication.instance()
         if isinstance(app, QtWidgets.QApplication):
             app.setFont(font)
 
         dark_theme = """
+            QWidget#MainSurface {
+                background-color: #0f172a;
+            }
             QMainWindow {
                 background-color: #0f172a;
             }
             QLabel {
                 color: #dbeafe;
-                font-size: 12px;
+                font-size: %dpx;
+                padding: 0px;
             }
             QFrame {
                 border: 1px solid #1e293b;
                 border-radius: 10px;
                 background-color: #111827;
+            }
+            QLineEdit, QTextEdit, QListView, QComboBox, QTabWidget, QTabBar, QPushButton {
+                font-size: %dpx;
             }
             QLineEdit, QTextEdit, QListView, QComboBox {
                 background-color: #0b1220;
@@ -273,6 +318,9 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
                 padding: 6px 8px;
                 selection-background-color: #0284c7;
             }
+            QListView {
+                padding: 4px;
+            }
             QLineEdit:focus, QTextEdit:focus, QListView:focus, QComboBox:focus {
                 border: 1px solid #38bdf8;
             }
@@ -281,7 +329,7 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
                 color: #f8fafc;
                 border: none;
                 border-radius: 8px;
-                padding: 7px 12px;
+                padding: %dpx %dpx;
                 font-weight: 600;
             }
             QPushButton:hover {
@@ -289,6 +337,14 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
             }
             QPushButton:pressed {
                 background-color: #0369a1;
+            }
+            QPushButton[role="secondary"] {
+                background-color: #1f2937;
+                border: 1px solid #334155;
+                color: #e2e8f0;
+            }
+            QPushButton[role="secondary"]:hover {
+                background-color: #0f172a;
             }
             QTabWidget::pane {
                 border: 1px solid #1e293b;
@@ -300,7 +356,7 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
                 color: #cbd5e1;
                 border: 1px solid #1e293b;
                 border-bottom: none;
-                padding: 8px 12px;
+                padding: %dpx %dpx;
                 border-top-left-radius: 8px;
                 border-top-right-radius: 8px;
                 margin-right: 2px;
@@ -309,27 +365,40 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
                 background: #1d4ed8;
                 color: #ffffff;
             }
+            QTabBar::tab:!selected {
+                margin-top: 2px;
+            }
             QSplitter::handle {
                 background: #1e293b;
+            }
+            QSplitter::handle:horizontal {
+                width: 6px;
             }
             QStatusBar {
                 background: #020617;
                 color: #93c5fd;
             }
-            """
+            """ % (label_px, control_px, button_py, button_px, tab_py, tab_px)
 
         light_theme = """
+            QWidget#MainSurface {
+                background-color: #f1f5f9;
+            }
             QMainWindow {
                 background-color: #f1f5f9;
             }
             QLabel {
                 color: #0f172a;
-                font-size: 12px;
+                font-size: %dpx;
+                padding: 0px;
             }
             QFrame {
                 border: 1px solid #cbd5e1;
                 border-radius: 10px;
                 background-color: #ffffff;
+            }
+            QLineEdit, QTextEdit, QListView, QComboBox, QTabWidget, QTabBar, QPushButton {
+                font-size: %dpx;
             }
             QLineEdit, QTextEdit, QListView, QComboBox {
                 background-color: #ffffff;
@@ -339,6 +408,9 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
                 padding: 6px 8px;
                 selection-background-color: #38bdf8;
             }
+            QListView {
+                padding: 4px;
+            }
             QLineEdit:focus, QTextEdit:focus, QListView:focus, QComboBox:focus {
                 border: 1px solid #0284c7;
             }
@@ -347,7 +419,7 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
                 color: #ffffff;
                 border: none;
                 border-radius: 8px;
-                padding: 7px 12px;
+                padding: %dpx %dpx;
                 font-weight: 600;
             }
             QPushButton:hover {
@@ -355,6 +427,14 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
             }
             QPushButton:pressed {
                 background-color: #0369a1;
+            }
+            QPushButton[role="secondary"] {
+                background-color: #f8fafc;
+                border: 1px solid #cbd5e1;
+                color: #334155;
+            }
+            QPushButton[role="secondary"]:hover {
+                background-color: #eef2ff;
             }
             QTabWidget::pane {
                 border: 1px solid #cbd5e1;
@@ -366,7 +446,7 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
                 color: #334155;
                 border: 1px solid #cbd5e1;
                 border-bottom: none;
-                padding: 8px 12px;
+                padding: %dpx %dpx;
                 border-top-left-radius: 8px;
                 border-top-right-radius: 8px;
                 margin-right: 2px;
@@ -375,38 +455,53 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
                 background: #2563eb;
                 color: #ffffff;
             }
+            QTabBar::tab:!selected {
+                margin-top: 2px;
+            }
             QSplitter::handle {
                 background: #cbd5e1;
+            }
+            QSplitter::handle:horizontal {
+                width: 6px;
             }
             QStatusBar {
                 background: #e2e8f0;
                 color: #1e3a8a;
             }
-            """
+            """ % (label_px, control_px, button_py, button_px, tab_py, tab_px)
 
         self.setStyleSheet(dark_theme if theme_name == "Fluent Dark" else light_theme)
 
     def _build_config_panel(self, root_layout):
         self._debug("config: start")
         panel = QtWidgets.QFrame()
+        panel.setObjectName("ConfigPanel")
         panel.setFrameShape(QtWidgets.QFrame.Shape.StyledPanel)
         panel_layout = QtWidgets.QGridLayout(panel)
+        panel_layout.setContentsMargins(12, 12, 12, 12)
+        panel_layout.setHorizontalSpacing(8)
+        panel_layout.setVerticalSpacing(8)
+        panel_layout.setColumnStretch(1, 1)
         self._debug("config: base widgets")
 
-        julia_exec_label = QtWidgets.QLabel("Julia executable:")
+        julia_exec_label = QtWidgets.QLabel("Julia Executable:")
+        julia_exec_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
         detected = shutil.which("julia")
         self.julia_exec = QtWidgets.QLineEdit(str(detected if detected else "julia"))
         self.julia_exec.setPlaceholderText("Path to julia executable")
 
-        outdir_label = QtWidgets.QLabel("Output folder:")
+        outdir_label = QtWidgets.QLabel("Output Folder:")
+        outdir_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
         self.outdir = QtWidgets.QLineEdit(str(self.repo_root / "output"))
         self.outdir.setPlaceholderText("Directory to write outputs")
 
-        run_name_label = QtWidgets.QLabel("Run name (optional):")
+        run_name_label = QtWidgets.QLabel("Run Name (Optional):")
+        run_name_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
         self.run_name = QtWidgets.QLineEdit(self.settings.get("run_name", ""))
         self._debug("config: text controls ready")
 
         theme_label = QtWidgets.QLabel("Theme:")
+        theme_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
         self.theme_combo = QtWidgets.QComboBox()
         self.theme_combo.addItems(["Fluent Dark", "Fluent Light"])
         self.theme_combo.setCurrentText(self.current_theme if self.current_theme in {"Fluent Dark", "Fluent Light"} else "Fluent Dark")
@@ -420,6 +515,7 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
         self._debug("config: instantiate icon+signals")
 
         open_out_button = QtWidgets.QPushButton("Open output folder")
+        open_out_button.setProperty("role", "secondary")
         open_out_button.clicked.connect(self._open_output_folder)
         self._debug("config: open-out ready")
 
@@ -441,8 +537,12 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
         panel_layout.addWidget(outdir_browse_btn, 1, 2)
         panel_layout.addWidget(run_name_label, 2, 0)
         panel_layout.addWidget(self.run_name, 2, 1)
-        panel_layout.addWidget(instantiate_button, 2, 2)
-        panel_layout.addWidget(open_out_button, 2, 3)
+        actions_row = QtWidgets.QHBoxLayout()
+        actions_row.setSpacing(6)
+        actions_row.setContentsMargins(0, 0, 0, 0)
+        actions_row.addWidget(instantiate_button)
+        actions_row.addWidget(open_out_button)
+        panel_layout.addLayout(actions_row, 2, 2, 1, 2)
         panel_layout.addWidget(theme_label, 3, 0)
         panel_layout.addWidget(self.theme_combo, 3, 1)
         self._debug("config: layout populated")
@@ -456,34 +556,45 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
 
     def _build_tabs(self, root_layout):
         self.tab_widget = QtWidgets.QTabWidget()
+        self.tab_widget.setDocumentMode(True)
+        self.tab_widget.setUsesScrollButtons(True)
+        self.tab_widget.tabBar().setElideMode(QtCore.Qt.TextElideMode.ElideRight)
 
         self.field_controls: dict[str, dict[str, QtWidgets.QLineEdit | QtWidgets.QComboBox]] = {}
 
         for model, cfg in MODEL_CONFIGS.items():
             tab = QtWidgets.QWidget()
             layout = QtWidgets.QFormLayout(tab)
+            layout.setContentsMargins(12, 12, 12, 12)
+            layout.setHorizontalSpacing(10)
+            layout.setVerticalSpacing(8)
+            layout.setLabelAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
+            layout.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
             controls = {}
 
             for key, default in cfg["fields"]:
+                label_text = format_field_label(key)
                 if model == "data_ingest" and key == "format":
                     combo = QtWidgets.QComboBox()
                     combo.addItems(["auto", "json", "xml", "csv", "tsv", "txt"])
                     combo.setCurrentText(default)
-                    layout.addRow(key.replace("_", " "), combo)
+                    layout.addRow(label_text, combo)
                     controls[key] = combo
                 elif model == "data_ingest" and key == "input_file_path":
                     inner = QtWidgets.QHBoxLayout()
+                    inner.setSpacing(6)
                     text = QtWidgets.QLineEdit(default)
                     button = QtWidgets.QPushButton("Browse")
+                    button.setProperty("role", "secondary")
                     button.clicked.connect(lambda _, t=text: self._browse_data_file(t))
                     inner.addWidget(text)
                     inner.addWidget(button)
-                    layout.addRow("input file path", inner)
+                    layout.addRow(label_text, inner)
                     controls[key] = text
                 else:
                     field = QtWidgets.QLineEdit(default)
                     field.setPlaceholderText(default)
-                    layout.addRow(key.replace("_", " "), field)
+                    layout.addRow(label_text, field)
                     controls[key] = field
                 
             btn = QtWidgets.QPushButton(f"Run {cfg['label']}")
@@ -499,7 +610,11 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
         self.log_output = QtWidgets.QTextEdit()
         self.log_output.setReadOnly(True)
         self.log_output.setAcceptRichText(False)
-        self.log_output.setFixedHeight(160)
+        self.log_output.setFixedHeight(int(160 * self._ui_scale))
+        mono_font = QtGui.QFont("Consolas", max(9, int(round(10 * self._ui_scale))))
+        if not QtGui.QFontInfo(mono_font).exactMatch():
+            mono_font = QtGui.QFont("Menlo", max(9, int(round(10 * self._ui_scale))))
+        self.log_output.setFont(mono_font)
         root_layout.addWidget(QtWidgets.QLabel("Run Log:"))
         root_layout.addWidget(self.log_output)
 
@@ -509,6 +624,8 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
 
         left = QtWidgets.QWidget()
         left_layout = QtWidgets.QVBoxLayout(left)
+        left_layout.setContentsMargins(8, 8, 8, 8)
+        left_layout.setSpacing(8)
         left_layout.addWidget(QtWidgets.QLabel("Output files"))
 
         self.output_list = QtWidgets.QListView()
@@ -518,11 +635,14 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
         left_layout.addWidget(self.output_list)
 
         refresh_button = QtWidgets.QPushButton("Refresh")
+        refresh_button.setProperty("role", "secondary")
         refresh_button.clicked.connect(self._refresh_outputs)
         left_layout.addWidget(refresh_button)
 
         right = QtWidgets.QWidget()
         right_layout = QtWidgets.QVBoxLayout(right)
+        right_layout.setContentsMargins(8, 8, 8, 8)
+        right_layout.setSpacing(8)
 
         self.preview_label = QtWidgets.QLabel("Select a file to preview")
         self.preview_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
@@ -535,7 +655,7 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
 
         self.preview_image = QtWidgets.QLabel("Image preview")
         self.preview_image.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-        self.preview_image.setMinimumHeight(320)
+        self.preview_image.setMinimumHeight(int(320 * self._ui_scale))
 
         if HAS_WEBENGINE and QtWebEngineWidgets is not None:
             self._debug("output browser: preparing webengine controls")
@@ -593,6 +713,7 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
 
         container.addWidget(left)
         container.addWidget(right)
+        container.setSizes([int(340 * self._ui_scale), int(760 * self._ui_scale)])
 
         root_layout.addWidget(container)
 

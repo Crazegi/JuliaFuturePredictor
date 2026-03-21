@@ -43,8 +43,16 @@ jobs:
           QT_QUICK_BACKEND: software
         run: python tools/future_predictor_modern_gui.py --self-test
 
-      - name: GUI startup self-test (Windows/macOS)
-        if: runner.os != 'Linux'
+      - name: GUI startup self-test (macOS)
+        if: runner.os == 'macOS'
+        env:
+          QT_MAC_WANTS_LAYER: '1'
+          QT_QUICK_BACKEND: software
+          JFP_GUI_DISABLE_WEBENGINE: '1'
+        run: python tools/future_predictor_modern_gui.py --self-test
+
+      - name: GUI startup self-test (Windows)
+        if: runner.os == 'Windows'
         run: python tools/future_predictor_modern_gui.py --self-test
 
   julia-tests:
