@@ -186,6 +186,11 @@ class FuturePredictorGUI:
             "input_file_path": tk.StringVar(value=""),
             "format": tk.StringVar(value="auto"),
         }
+        self.secretary_vars = {
+            "number_of_candidates": tk.StringVar(value="100"),
+            "number_of_trials": tk.StringVar(value="30000"),
+            "random_seed": tk.StringVar(value="20260320"),
+        }
         self.markov_validation_var = tk.StringVar(value="")
         self.markov_validation_style = tk.StringVar(value="Valid.TLabel")
         self.markov_tooltips: list[ToolTip] = []
@@ -197,6 +202,7 @@ class FuturePredictorGUI:
         bp_tab = ttk.Frame(model_tabs, padding=10)
         bu_tab = ttk.Frame(model_tabs, padding=10)
         di_tab = ttk.Frame(model_tabs, padding=10)
+        st_tab = ttk.Frame(model_tabs, padding=10)
         model_tabs.add(rw_tab, text="Random Walk")
         model_tabs.add(vt_tab, text="Viral Trend")
         model_tabs.add(wt_tab, text="Wait Time")
@@ -204,6 +210,7 @@ class FuturePredictorGUI:
         model_tabs.add(bp_tab, text="Branching")
         model_tabs.add(bu_tab, text="Bayesian")
         model_tabs.add(di_tab, text="Data Ingest")
+        model_tabs.add(st_tab, text="Secretary")
 
         self._build_form(rw_tab, self.random_walk_vars)
         self._build_form(vt_tab, self.viral_vars)
@@ -212,6 +219,7 @@ class FuturePredictorGUI:
         self._build_form(bp_tab, self.branching_vars)
         self._build_form(bu_tab, self.bayesian_vars)
         self._build_data_ingest_form(di_tab)
+        self._build_form(st_tab, self.secretary_vars)
 
         actions = ttk.Frame(self.root, padding=(12, 10), style="App.TFrame")
         actions.grid(row=3, column=0, sticky="ew")
@@ -227,6 +235,7 @@ class FuturePredictorGUI:
         self.run_bp_btn = ttk.Button(btns, text="Run Branching", command=self._run_branching_process, style="Accent.TButton")
         self.run_bu_btn = ttk.Button(btns, text="Run Bayesian", command=self._run_bayesian_update, style="Accent.TButton")
         self.run_di_btn = ttk.Button(btns, text="Run Data Ingest", command=self._run_data_ingest, style="Accent.TButton")
+        self.run_st_btn = ttk.Button(btns, text="Run Secretary", command=self._run_secretary_theorem, style="Accent.TButton")
         self.stop_btn = ttk.Button(btns, text="Stop", command=self._stop_run, style="Warn.TButton")
         self.run_rw_btn.grid(row=0, column=0, padx=(0, 6))
         self.run_vt_btn.grid(row=0, column=1, padx=(0, 6))
@@ -235,7 +244,8 @@ class FuturePredictorGUI:
         self.run_bp_btn.grid(row=0, column=4, padx=(0, 6))
         self.run_bu_btn.grid(row=0, column=5, padx=(0, 6))
         self.run_di_btn.grid(row=0, column=6, padx=(0, 6))
-        self.stop_btn.grid(row=0, column=7)
+        self.run_st_btn.grid(row=0, column=7, padx=(0, 6))
+        self.stop_btn.grid(row=0, column=8)
 
         lower_tabs = ttk.Notebook(self.root)
         lower_tabs.grid(row=4, column=0, sticky="nsew", padx=12, pady=(0, 12))
@@ -675,6 +685,15 @@ class FuturePredictorGUI:
         ]
         self._start_run(args + self._output_flags(), "data_ingest")
 
+    def _run_secretary_theorem(self) -> None:
+        args = [
+            "secretary_theorem",
+            self.secretary_vars["number_of_candidates"].get().strip(),
+            self.secretary_vars["number_of_trials"].get().strip(),
+            self.secretary_vars["random_seed"].get().strip(),
+        ]
+        self._start_run(args + self._output_flags(), "secretary_theorem")
+
     def _set_running_state(self, running: bool) -> None:
         state = "disabled" if running else "normal"
         self.run_rw_btn.configure(state=state)
@@ -683,6 +702,7 @@ class FuturePredictorGUI:
         self.run_bp_btn.configure(state=state)
         self.run_bu_btn.configure(state=state)
         self.run_di_btn.configure(state=state)
+        self.run_st_btn.configure(state=state)
         if running:
             self.run_mk_btn.configure(state="disabled")
         else:

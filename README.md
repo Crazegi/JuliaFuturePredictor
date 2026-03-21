@@ -120,6 +120,7 @@ python tools/julia_future_predictor_gui.py
 ```
 - Pick your Julia executable (or leave default if `julia` is on PATH).
 - Fill in parameters for Random Walk, Viral Trend, Wait Time, Markov Chain, Branching, Bayesian Updating, or Data Ingest.
+- Fill in parameters for Random Walk, Viral Trend, Wait Time, Markov Chain, Branching, Bayesian Updating, Data Ingest, or Secretary Theorem.
 - Click run and watch live logs in the GUI.
 - Use "Open Output" to jump directly to generated files.
 
@@ -158,6 +159,7 @@ bash tools/build_gui_linux.sh --clean
 - **Coupon Collector**: Monte Carlo for collecting all unique items.
 - **Bayesian Update**: Beta-Binomial updating with diagnostics.
 - **Data Ingest**: Normalize external data (JSON/XML/CSV/TSV/TXT) to CSV/report.
+- **Secretary Theorem**: Optimal stopping with finite-N exact curve and 37% rule validation.
 
 See [docs/modules.md](docs/modules.md) for file locations and details.
 
@@ -307,6 +309,7 @@ julia --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42
 julia --project=. src/start.jl branching_process 0.95 10 50 4000 42
 julia --project=. src/start.jl bayesian_update 2.0 2.0 37 21 20000 42
 julia --project=. src/start.jl data_ingest data/source.json --format auto
+julia --project=. src/start.jl secretary_theorem 100 30000 42
 ```
 - Use `--outdir` and `--name` to customize output folder and file base name.
 
@@ -330,6 +333,7 @@ python tools/julia_future_predictor_gui.py
 ```
 - Pick your Julia executable (or leave default if `julia` is on PATH).
 - Fill in parameters for Random Walk, Viral Trend, Wait Time, Markov Chain, Branching, Bayesian Updating, or Data Ingest.
+- Fill in parameters for Random Walk, Viral Trend, Wait Time, Markov Chain, Branching, Bayesian Updating, Data Ingest, or Secretary Theorem.
 - Click run and watch live logs in the GUI.
 - Use "Open Output" to jump directly to generated files.
 

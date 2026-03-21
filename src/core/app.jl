@@ -54,13 +54,20 @@ function load_data_ingestor_module()::Nothing
     return nothing
 end
 
+function load_secretary_module()::Nothing
+    if !isdefined(Main, :SecretaryOracle)
+        include(joinpath(@__DIR__, "..", "theorems", "optimal_stopping", "SecretaryOracle.jl"))
+    end
+    return nothing
+end
+
 function default_run_name(prefix::AbstractString)::String
     return string(prefix, "_", Dates.format(now(), "yyyymmdd_HHMMSS"))
 end
 
 function usage()::Nothing
     println("Julia Future Predictor")
-    println("This tool has 7 commands.")
+    println("This tool has 8 commands.")
     println()
     println("1) random_walk (alias: gamblers_ruin)")
     println("   Purpose: Simulate many random paths and estimate chance of hitting boundaries.")
@@ -110,6 +117,13 @@ function usage()::Nothing
     println("   julia --project=. src/start.jl data_ingest <input_file_path> [--format <auto|json|xml|csv|tsv|txt>] [--outdir <folder>] [--name <base_filename>]")
     println("   Example:")
     println("   julia --project=. src/start.jl data_ingest data/source.json --format auto")
+    println()
+    println("8) secretary_theorem")
+    println("   Purpose: Solve the Secretary Problem (37% rule) with exact finite-N curve and Monte Carlo validation.")
+    println("   Command:")
+    println("   julia --project=. src/start.jl secretary_theorem <number_of_candidates> [number_of_trials] [random_seed] [--outdir <folder>] [--name <base_filename>]")
+    println("   Example:")
+    println("   julia --project=. src/start.jl secretary_theorem 100 30000 42")
     println()
     println("Tip: Use --help to print this guide anytime.")
     println("Tip: Run with no command to start interactive beginner mode.")
@@ -397,8 +411,9 @@ function run_interactive()::Nothing
     println("  5) Branching process extinction")
     println("  6) Bayesian updating")
     println("  7) Data ingest and normalization")
+    println("  8) Secretary theorem optimal stopping")
 
-    choice = prompt_int64("choice", "Enter 1 to 7")
+    choice = prompt_int64("choice", "Enter 1 to 8")
     if choice == 1
         run_interactive_gamblers_ruin()
     elseif choice == 2
@@ -413,8 +428,10 @@ function run_interactive()::Nothing
         run_interactive_bayesian_update()
     elseif choice == 7
         run_interactive_data_ingest()
+    elseif choice == 8
+        run_interactive_secretary_theorem()
     else
-        error("Invalid choice. Please run again and choose 1, 2, 3, 4, 5, 6, or 7.")
+        error("Invalid choice. Please run again and choose 1, 2, 3, 4, 5, 6, 7, or 8.")
     end
 
     return nothing
@@ -596,6 +613,27 @@ function run_data_ingest(args::Vector{String})::Nothing
     return nothing
 end
 
+function run_secretary_theorem(args::Vector{String})::Nothing
+    positional_args, output_options = parse_output_options(args, "secretary_theorem")
+
+    if !(length(positional_args) in (1, 2, 3))
+        error("secretary_theorem needs 1 required input and optional number_of_trials and random_seed. Run with --help to see each input explained.")
+    end
+
+    n_candidates = parse_int64(positional_args[1], "number_of_candidates")
+    n_trials = length(positional_args) >= 2 ? parse_int64(positional_args[2], "number_of_trials") : Int64(30000)
+    seed = length(positional_args) == 3 ? parse_int64(positional_args[3], "random_seed") : Int64(20260320)
+
+    load_secretary_module()
+    st_mod = Base.invokelatest(getfield, Main, :SecretaryOracle)
+    st_ctor = Base.invokelatest(getfield, st_mod, :SecretaryParams)
+    st_run = Base.invokelatest(getfield, st_mod, :run_oracle)
+    params = Base.invokelatest(st_ctor, n_candidates, n_trials, seed)
+    result = Base.invokelatest(st_run, params; outdir = output_options.outdir, base_filename = output_options.base_filename)
+    append_run_history("secretary_theorem", output_options, result)
+    return nothing
+end
+
 function run_interactive_markov_chain()::Nothing
     println()
     println("Interactive Mode: Markov Chain Convergence")
@@ -692,6 +730,27 @@ function run_interactive_data_ingest()::Nothing
     return nothing
 end
 
+function run_interactive_secretary_theorem()::Nothing
+    println()
+    println("Interactive Mode: Secretary Theorem Optimal Stopping")
+    println("Answer each parameter below.")
+
+    n_candidates = prompt_int64("number_of_candidates", "How many sequential candidates are in your pool", default = Int64(100))
+    n_trials = prompt_int64("number_of_trials", "How many Monte Carlo trials to run", default = Int64(30000))
+    random_seed = prompt_int64("random_seed", "Random seed for reproducible results", default = Int64(20260320))
+    outdir, base_filename = prompt_output_config("secretary_theorem")
+
+    println()
+    println("Running secretary theorem oracle with your inputs...")
+    load_secretary_module()
+    st_mod = Base.invokelatest(getfield, Main, :SecretaryOracle)
+    st_ctor = Base.invokelatest(getfield, st_mod, :SecretaryParams)
+    st_run = Base.invokelatest(getfield, st_mod, :run_oracle)
+    params = Base.invokelatest(st_ctor, n_candidates, n_trials, random_seed)
+    Base.invokelatest(st_run, params; outdir = outdir, base_filename = base_filename)
+    return nothing
+end
+
 function main(args::Vector{String} = ARGS)::Nothing
     if isempty(args)
         run_interactive()
@@ -723,6 +782,8 @@ function main(args::Vector{String} = ARGS)::Nothing
             run_bayesian_update(cmd_args)
         elseif cmd == "data_ingest"
             run_data_ingest(cmd_args)
+        elseif cmd == "secretary_theorem"
+            run_secretary_theorem(cmd_args)
         else
             error("Unknown command '$(cmd)'. Use --help to see available commands.")
         end
