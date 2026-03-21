@@ -10,39 +10,51 @@ on:
 permissions:
   contents: read
 
-env:
-  SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-
 jobs:
   snyk-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: env.SNYK_TOKEN != ''
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check Snyk token
+        id: token_check
+        shell: bash
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          if [ -n "$SNYK_TOKEN" ]; then
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Python
+        if: steps.token_check.outputs.has_token == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install Snyk CLI
+        if: steps.token_check.outputs.has_token == 'true'
         run: npm install -g snyk
 
       - name: Authenticate Snyk
+        if: steps.token_check.outputs.has_token == 'true'
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: snyk auth $SNYK_TOKEN
 
       - name: Snyk Open Source Scan
+        if: steps.token_check.outputs.has_token == 'true'
         run: snyk test --all-projects --severity-threshold=high
 
       - name: Snyk Code Scan
+        if: steps.token_check.outputs.has_token == 'true'
         run: snyk code test --severity-threshold=high
 
-  snyk-not-configured:
-    runs-on: ubuntu-latest
-    if: env.SNYK_TOKEN == ''
-    steps:
       - name: Snyk token not configured
+        if: steps.token_check.outputs.has_token != 'true'
         run: echo "Skipping Snyk scans because SNYK_TOKEN is not configured in repository secrets."
