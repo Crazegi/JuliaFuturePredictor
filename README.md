@@ -57,6 +57,7 @@ julia --project=. src/start.jl
 julia --project=. src/start.jl random_walk 25 50 0.49 300 400 42
 julia --project=. src/start.jl viral_trend 0.45 0.12 0.99 0.01 0.0 120 0.25
 julia --project=. src/start.jl wait_time 3.2 4.5 2 30
+julia --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42
 ```
 - Use `--outdir` and `--name` to customize output folder and file base name.
 

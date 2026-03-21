@@ -119,17 +119,28 @@ class FuturePredictorGUI:
             "number_of_servers": tk.StringVar(value="2"),
             "max_people_to_plot": tk.StringVar(value="30"),
         }
+        self.markov_vars = {
+            "p01": tk.StringVar(value="0.08"),
+            "p10": tk.StringVar(value="0.20"),
+            "start_state1_probability": tk.StringVar(value="0.10"),
+            "number_of_steps": tk.StringVar(value="200"),
+            "number_of_paths": tk.StringVar(value="4000"),
+            "random_seed": tk.StringVar(value="20260320"),
+        }
 
         rw_tab = ttk.Frame(model_tabs, padding=10)
         vt_tab = ttk.Frame(model_tabs, padding=10)
         wt_tab = ttk.Frame(model_tabs, padding=10)
+        mk_tab = ttk.Frame(model_tabs, padding=10)
         model_tabs.add(rw_tab, text="Random Walk")
         model_tabs.add(vt_tab, text="Viral Trend")
         model_tabs.add(wt_tab, text="Wait Time")
+        model_tabs.add(mk_tab, text="Markov Chain")
 
         self._build_form(rw_tab, self.random_walk_vars)
         self._build_form(vt_tab, self.viral_vars)
         self._build_form(wt_tab, self.wait_vars)
+        self._build_form(mk_tab, self.markov_vars)
 
         actions = ttk.Frame(self.root, padding=(12, 10), style="App.TFrame")
         actions.grid(row=3, column=0, sticky="ew")
@@ -141,11 +152,13 @@ class FuturePredictorGUI:
         self.run_rw_btn = ttk.Button(btns, text="Run Random Walk", command=self._run_random_walk, style="Accent.TButton")
         self.run_vt_btn = ttk.Button(btns, text="Run Viral Trend", command=self._run_viral_trend, style="Accent.TButton")
         self.run_wt_btn = ttk.Button(btns, text="Run Wait Time", command=self._run_wait_time, style="Accent.TButton")
+        self.run_mk_btn = ttk.Button(btns, text="Run Markov Chain", command=self._run_markov_chain, style="Accent.TButton")
         self.stop_btn = ttk.Button(btns, text="Stop", command=self._stop_run, style="Warn.TButton")
         self.run_rw_btn.grid(row=0, column=0, padx=(0, 6))
         self.run_vt_btn.grid(row=0, column=1, padx=(0, 6))
         self.run_wt_btn.grid(row=0, column=2, padx=(0, 6))
-        self.stop_btn.grid(row=0, column=3)
+        self.run_mk_btn.grid(row=0, column=3, padx=(0, 6))
+        self.stop_btn.grid(row=0, column=4)
 
         lower_tabs = ttk.Notebook(self.root)
         lower_tabs.grid(row=4, column=0, sticky="nsew", padx=12, pady=(0, 12))
@@ -420,11 +433,24 @@ class FuturePredictorGUI:
         ]
         self._start_run(args + self._output_flags(), "wait_time")
 
+    def _run_markov_chain(self) -> None:
+        args = [
+            "markov_chain",
+            self.markov_vars["p01"].get().strip(),
+            self.markov_vars["p10"].get().strip(),
+            self.markov_vars["start_state1_probability"].get().strip(),
+            self.markov_vars["number_of_steps"].get().strip(),
+            self.markov_vars["number_of_paths"].get().strip(),
+            self.markov_vars["random_seed"].get().strip(),
+        ]
+        self._start_run(args + self._output_flags(), "markov_chain")
+
     def _set_running_state(self, running: bool) -> None:
         state = "disabled" if running else "normal"
         self.run_rw_btn.configure(state=state)
         self.run_vt_btn.configure(state=state)
         self.run_wt_btn.configure(state=state)
+        self.run_mk_btn.configure(state=state)
         self.stop_btn.configure(state="normal" if running else "disabled")
 
     def _start_run(self, sim_args: list[str], label: str) -> None:

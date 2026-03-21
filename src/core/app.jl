@@ -26,13 +26,20 @@ function load_wait_time_module()::Nothing
     return nothing
 end
 
+function load_markov_chain_module()::Nothing
+    if !isdefined(Main, :MarkovChainOracle)
+        include(joinpath(@__DIR__, "..", "theorems", "markov", "MarkovChainOracle.jl"))
+    end
+    return nothing
+end
+
 function default_run_name(prefix::AbstractString)::String
     return string(prefix, "_", Dates.format(now(), "yyyymmdd_HHMMSS"))
 end
 
 function usage()::Nothing
     println("Julia Future Predictor")
-    println("This tool has 3 simulations.")
+    println("This tool has 4 simulations.")
     println()
     println("1) random_walk (alias: gamblers_ruin)")
     println("   Purpose: Simulate many random paths and estimate chance of hitting boundaries.")
@@ -54,6 +61,13 @@ function usage()::Nothing
     println("   julia --project=. src/start.jl wait_time <arrivals_per_time_unit> <service_per_server_per_time_unit> [number_of_servers] [max_people_to_plot] [--outdir <folder>] [--name <base_filename>]")
     println("   Example:")
     println("   julia --project=. src/start.jl wait_time 3.2 4.5 2 30")
+    println()
+    println("4) markov_chain")
+    println("   Purpose: Simulate a 2-state Markov chain and track convergence to stationary probabilities.")
+    println("   Command:")
+    println("   julia --project=. src/start.jl markov_chain <p01> <p10> <start_state1_probability> <number_of_steps> <number_of_paths> [random_seed] [--outdir <folder>] [--name <base_filename>]")
+    println("   Example:")
+    println("   julia --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42")
     println()
     println("Tip: Use --help to print this guide anytime.")
     println("Tip: Run with no command to start interactive beginner mode.")
@@ -337,6 +351,7 @@ function run_interactive()::Nothing
     println("  1) Random-walk boundary probability")
     println("  2) Viral trend prediction (SIR)")
     println("  3) Queue wait time prediction")
+    println("  4) Markov chain convergence")
 
     choice = prompt_int64("choice", "Enter 1, 2, or 3")
     if choice == 1
@@ -345,8 +360,10 @@ function run_interactive()::Nothing
         run_interactive_viral_trend()
     elseif choice == 3
         run_interactive_wait_time()
+    elseif choice == 4
+        run_interactive_markov_chain()
     else
-        error("Invalid choice. Please run again and choose 1, 2, or 3.")
+        error("Invalid choice. Please run again and choose 1, 2, 3, or 4.")
     end
 
     return nothing
@@ -423,6 +440,57 @@ function run_wait_time(args::Vector{String})::Nothing
     return nothing
 end
 
+function run_markov_chain(args::Vector{String})::Nothing
+    positional_args, output_options = parse_output_options(args, "markov_chain")
+
+    if !(length(positional_args) in (5, 6))
+        error("markov_chain needs 5 required inputs plus optional random_seed. Run with --help to see each input explained.")
+    end
+
+    p01 = parse_float64(positional_args[1], "p01")
+    p10 = parse_float64(positional_args[2], "p10")
+    start_p1 = parse_float64(positional_args[3], "start_state1_probability")
+    n_steps = parse_int64(positional_args[4], "number_of_steps")
+    n_paths = parse_int64(positional_args[5], "number_of_paths")
+    seed = length(positional_args) == 6 ? parse_int64(positional_args[6], "random_seed") : Int64(20260320)
+
+    load_markov_chain_module()
+    mc_mod = Base.invokelatest(getfield, Main, :MarkovChainOracle)
+    mc_ctor = Base.invokelatest(getfield, mc_mod, :MarkovParams)
+    mc_run = Base.invokelatest(getfield, mc_mod, :run_oracle)
+    params = Base.invokelatest(mc_ctor, p01, p10, start_p1, n_steps, n_paths, seed)
+    result = Base.invokelatest(mc_run, params; outdir = output_options.outdir, base_filename = output_options.base_filename)
+    append_run_history("markov_chain", output_options, result)
+    return nothing
+end
+
+function run_interactive_markov_chain()::Nothing
+    println()
+    println("Interactive Mode: Markov Chain Convergence")
+    println("Answer each parameter below.")
+
+    state0_name = prompt_text("state_0_name", "Label for state 0", default = "state_0")
+    state1_name = prompt_text("state_1_name", "Label for state 1", default = "state_1")
+
+    p01 = prompt_float64("p01", "Probability of moving from state 0 to state 1")
+    p10 = prompt_float64("p10", "Probability of moving from state 1 to state 0")
+    start_state1_probability = prompt_float64("start_state1_probability", "Starting probability of state 1", default = 0.5)
+    n_steps = prompt_int64("number_of_steps", "How many Markov steps to simulate", default = Int64(200))
+    n_paths = prompt_int64("number_of_paths", "How many independent paths to simulate", default = Int64(5000))
+    random_seed = prompt_int64("random_seed", "Random seed for reproducible results", default = Int64(20260320))
+    outdir, base_filename = prompt_output_config("markov_chain")
+
+    println()
+    println("Running Markov chain convergence simulation with your inputs...")
+    load_markov_chain_module()
+    mc_mod = Base.invokelatest(getfield, Main, :MarkovChainOracle)
+    mc_ctor = Base.invokelatest(getfield, mc_mod, :MarkovParams)
+    mc_run = Base.invokelatest(getfield, mc_mod, :run_oracle)
+    params = Base.invokelatest(mc_ctor, p01, p10, start_state1_probability, n_steps, n_paths, random_seed)
+    Base.invokelatest(mc_run, params; state0_name = state0_name, state1_name = state1_name, outdir = outdir, base_filename = base_filename)
+    return nothing
+end
+
 function main(args::Vector{String} = ARGS)::Nothing
     if isempty(args)
         run_interactive()
@@ -446,6 +514,8 @@ function main(args::Vector{String} = ARGS)::Nothing
             run_viral_trend(cmd_args)
         elseif cmd == "wait_time"
             run_wait_time(cmd_args)
+        elseif cmd == "markov_chain"
+            run_markov_chain(cmd_args)
         else
             error("Unknown command '$(cmd)'. Use --help to see available commands.")
         end
