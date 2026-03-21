@@ -10,6 +10,44 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 
+class ToolTip:
+    def __init__(self, widget: tk.Widget, text: str) -> None:
+        self.widget = widget
+        self.text = text
+        self.tip_window: tk.Toplevel | None = None
+        self.widget.bind("<Enter>", self._show)
+        self.widget.bind("<Leave>", self._hide)
+
+    def _show(self, _event: tk.Event[tk.Misc]) -> None:
+        if self.tip_window is not None:
+            return
+        x = self.widget.winfo_rootx() + 16
+        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 6
+
+        self.tip_window = tk.Toplevel(self.widget)
+        self.tip_window.wm_overrideredirect(True)
+        self.tip_window.wm_geometry(f"+{x}+{y}")
+
+        label = tk.Label(
+            self.tip_window,
+            text=self.text,
+            justify="left",
+            bg="#1f2937",
+            fg="#f8fafc",
+            relief="solid",
+            borderwidth=1,
+            font=("Calibri", 9),
+            padx=8,
+            pady=6,
+        )
+        label.pack()
+
+    def _hide(self, _event: tk.Event[tk.Misc]) -> None:
+        if self.tip_window is not None:
+            self.tip_window.destroy()
+            self.tip_window = None
+
+
 class FuturePredictorGUI:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
@@ -48,6 +86,8 @@ class FuturePredictorGUI:
         style.configure("Hint.TLabel", background="#f5f6f8", foreground="#5d6572", font=("Calibri", 11))
         style.configure("Field.TLabel", background="#ffffff", foreground="#1f2937", font=("Calibri", 11, "bold"))
         style.configure("Status.TLabel", background="#f5f6f8", foreground="#334155", font=("Calibri", 11, "bold"))
+        style.configure("Valid.TLabel", background="#ffffff", foreground="#166534", font=("Calibri", 10, "bold"))
+        style.configure("Error.TLabel", background="#ffffff", foreground="#b91c1c", font=("Calibri", 10, "bold"))
         style.configure("Accent.TButton", foreground="#ffffff", background="#0f766e", font=("Calibri", 10, "bold"), padding=8)
         style.map("Accent.TButton", background=[("active", "#0b615b"), ("disabled", "#9ca3af")])
         style.configure("Warn.TButton", foreground="#ffffff", background="#b42318", font=("Calibri", 10, "bold"), padding=8)
@@ -127,20 +167,51 @@ class FuturePredictorGUI:
             "number_of_paths": tk.StringVar(value="4000"),
             "random_seed": tk.StringVar(value="20260320"),
         }
+        self.branching_vars = {
+            "offspring_mean": tk.StringVar(value="0.95"),
+            "start_population": tk.StringVar(value="10"),
+            "number_of_generations": tk.StringVar(value="50"),
+            "number_of_lineages": tk.StringVar(value="4000"),
+            "random_seed": tk.StringVar(value="20260320"),
+        }
+        self.bayesian_vars = {
+            "prior_alpha": tk.StringVar(value="2.0"),
+            "prior_beta": tk.StringVar(value="2.0"),
+            "observed_successes": tk.StringVar(value="37"),
+            "observed_failures": tk.StringVar(value="21"),
+            "posterior_samples": tk.StringVar(value="20000"),
+            "random_seed": tk.StringVar(value="20260320"),
+        }
+        self.data_vars = {
+            "input_file_path": tk.StringVar(value=""),
+            "format": tk.StringVar(value="auto"),
+        }
+        self.markov_validation_var = tk.StringVar(value="")
+        self.markov_validation_style = tk.StringVar(value="Valid.TLabel")
+        self.markov_tooltips: list[ToolTip] = []
 
         rw_tab = ttk.Frame(model_tabs, padding=10)
         vt_tab = ttk.Frame(model_tabs, padding=10)
         wt_tab = ttk.Frame(model_tabs, padding=10)
         mk_tab = ttk.Frame(model_tabs, padding=10)
+        bp_tab = ttk.Frame(model_tabs, padding=10)
+        bu_tab = ttk.Frame(model_tabs, padding=10)
+        di_tab = ttk.Frame(model_tabs, padding=10)
         model_tabs.add(rw_tab, text="Random Walk")
         model_tabs.add(vt_tab, text="Viral Trend")
         model_tabs.add(wt_tab, text="Wait Time")
         model_tabs.add(mk_tab, text="Markov Chain")
+        model_tabs.add(bp_tab, text="Branching")
+        model_tabs.add(bu_tab, text="Bayesian")
+        model_tabs.add(di_tab, text="Data Ingest")
 
         self._build_form(rw_tab, self.random_walk_vars)
         self._build_form(vt_tab, self.viral_vars)
         self._build_form(wt_tab, self.wait_vars)
-        self._build_form(mk_tab, self.markov_vars)
+        self._build_markov_form(mk_tab)
+        self._build_form(bp_tab, self.branching_vars)
+        self._build_form(bu_tab, self.bayesian_vars)
+        self._build_data_ingest_form(di_tab)
 
         actions = ttk.Frame(self.root, padding=(12, 10), style="App.TFrame")
         actions.grid(row=3, column=0, sticky="ew")
@@ -153,12 +224,18 @@ class FuturePredictorGUI:
         self.run_vt_btn = ttk.Button(btns, text="Run Viral Trend", command=self._run_viral_trend, style="Accent.TButton")
         self.run_wt_btn = ttk.Button(btns, text="Run Wait Time", command=self._run_wait_time, style="Accent.TButton")
         self.run_mk_btn = ttk.Button(btns, text="Run Markov Chain", command=self._run_markov_chain, style="Accent.TButton")
+        self.run_bp_btn = ttk.Button(btns, text="Run Branching", command=self._run_branching_process, style="Accent.TButton")
+        self.run_bu_btn = ttk.Button(btns, text="Run Bayesian", command=self._run_bayesian_update, style="Accent.TButton")
+        self.run_di_btn = ttk.Button(btns, text="Run Data Ingest", command=self._run_data_ingest, style="Accent.TButton")
         self.stop_btn = ttk.Button(btns, text="Stop", command=self._stop_run, style="Warn.TButton")
         self.run_rw_btn.grid(row=0, column=0, padx=(0, 6))
         self.run_vt_btn.grid(row=0, column=1, padx=(0, 6))
         self.run_wt_btn.grid(row=0, column=2, padx=(0, 6))
         self.run_mk_btn.grid(row=0, column=3, padx=(0, 6))
-        self.stop_btn.grid(row=0, column=4)
+        self.run_bp_btn.grid(row=0, column=4, padx=(0, 6))
+        self.run_bu_btn.grid(row=0, column=5, padx=(0, 6))
+        self.run_di_btn.grid(row=0, column=6, padx=(0, 6))
+        self.stop_btn.grid(row=0, column=7)
 
         lower_tabs = ttk.Notebook(self.root)
         lower_tabs.grid(row=4, column=0, sticky="nsew", padx=12, pady=(0, 12))
@@ -176,6 +253,108 @@ class FuturePredictorGUI:
             pretty = label.replace("_", " ").capitalize()
             ttk.Label(parent, text=pretty).grid(row=idx, column=0, sticky="w", pady=4)
             ttk.Entry(parent, textvariable=var).grid(row=idx, column=1, sticky="ew", pady=4, padx=(8, 0))
+
+    def _build_markov_form(self, parent: ttk.Frame) -> None:
+        parent.columnconfigure(1, weight=1)
+        tips = {
+            "p01": "Probability of transition from state 0 to state 1 per step. Must be in [0,1].",
+            "p10": "Probability of transition from state 1 to state 0 per step. Must be in [0,1].",
+            "start_state1_probability": "Initial probability of being in state 1. Must be in [0,1].",
+            "number_of_steps": "Number of Markov time steps to simulate. Must be > 0.",
+            "number_of_paths": "Independent Monte Carlo paths used for empirical convergence. Must be > 0.",
+            "random_seed": "Deterministic random seed for reproducibility.",
+        }
+
+        for idx, (label, var) in enumerate(self.markov_vars.items()):
+            pretty = label.replace("_", " ").capitalize()
+            lab = ttk.Label(parent, text=pretty)
+            lab.grid(row=idx, column=0, sticky="w", pady=4)
+            entry = ttk.Entry(parent, textvariable=var)
+            entry.grid(row=idx, column=1, sticky="ew", pady=4, padx=(8, 0))
+            entry.bind("<KeyRelease>", self._validate_markov_inputs)
+            entry.bind("<FocusOut>", self._validate_markov_inputs)
+
+            self.markov_tooltips.append(ToolTip(lab, tips[label]))
+            self.markov_tooltips.append(ToolTip(entry, tips[label]))
+
+        self.markov_validation_label = ttk.Label(
+            parent,
+            textvariable=self.markov_validation_var,
+            style="Valid.TLabel",
+        )
+        self.markov_validation_label.grid(row=len(self.markov_vars), column=0, columnspan=2, sticky="w", pady=(8, 2))
+        self._validate_markov_inputs()
+
+    def _build_data_ingest_form(self, parent: ttk.Frame) -> None:
+        parent.columnconfigure(1, weight=1)
+
+        ttk.Label(parent, text="Input file path").grid(row=0, column=0, sticky="w", pady=4)
+        ttk.Entry(parent, textvariable=self.data_vars["input_file_path"]).grid(row=0, column=1, sticky="ew", pady=4, padx=(8, 8))
+        ttk.Button(parent, text="Browse", command=self._browse_data_file).grid(row=0, column=2, sticky="ew", pady=4)
+
+        ttk.Label(parent, text="Format").grid(row=1, column=0, sticky="w", pady=4)
+        format_combo = ttk.Combobox(
+            parent,
+            textvariable=self.data_vars["format"],
+            values=["auto", "json", "xml", "csv", "tsv", "txt"],
+            state="readonly",
+        )
+        format_combo.grid(row=1, column=1, sticky="w", pady=4, padx=(8, 0))
+
+        ttk.Label(
+            parent,
+            text="Use auto to infer from extension. Output becomes normalized CSV + report.",
+            style="Hint.TLabel",
+        ).grid(row=2, column=0, columnspan=3, sticky="w", pady=(8, 0))
+
+    def _as_float(self, text: str, field: str) -> float:
+        try:
+            return float(text)
+        except ValueError as exc:
+            raise ValueError(f"{field} must be a decimal number") from exc
+
+    def _as_int(self, text: str, field: str) -> int:
+        try:
+            return int(text)
+        except ValueError as exc:
+            raise ValueError(f"{field} must be an integer") from exc
+
+    def _markov_values_valid(self) -> tuple[bool, str]:
+        try:
+            p01 = self._as_float(self.markov_vars["p01"].get().strip(), "p01")
+            p10 = self._as_float(self.markov_vars["p10"].get().strip(), "p10")
+            start_p1 = self._as_float(self.markov_vars["start_state1_probability"].get().strip(), "start_state1_probability")
+            n_steps = self._as_int(self.markov_vars["number_of_steps"].get().strip(), "number_of_steps")
+            n_paths = self._as_int(self.markov_vars["number_of_paths"].get().strip(), "number_of_paths")
+            _ = self._as_int(self.markov_vars["random_seed"].get().strip(), "random_seed")
+
+            if not (0.0 <= p01 <= 1.0):
+                return False, "p01 must be in [0, 1]."
+            if not (0.0 <= p10 <= 1.0):
+                return False, "p10 must be in [0, 1]."
+            if (p01 + p10) <= 0.0:
+                return False, "p01 + p10 must be > 0."
+            if not (0.0 <= start_p1 <= 1.0):
+                return False, "start_state1_probability must be in [0, 1]."
+            if n_steps <= 0:
+                return False, "number_of_steps must be > 0."
+            if n_paths <= 0:
+                return False, "number_of_paths must be > 0."
+            return True, "Markov parameters are valid."
+        except ValueError as exc:
+            return False, str(exc)
+
+    def _validate_markov_inputs(self, _event: object | None = None) -> None:
+        is_valid, message = self._markov_values_valid()
+        self.markov_validation_var.set(message)
+        if is_valid:
+            self.markov_validation_label.configure(style="Valid.TLabel")
+            if self.process is None:
+                self.run_mk_btn.configure(state="normal")
+        else:
+            self.markov_validation_label.configure(style="Error.TLabel")
+            if self.process is None:
+                self.run_mk_btn.configure(state="disabled")
 
     def _build_log_tab(self, parent: ttk.Frame) -> None:
         parent.columnconfigure(0, weight=1)
@@ -257,6 +436,17 @@ class FuturePredictorGUI:
         if selected:
             self.outdir_var.set(selected)
             self._refresh_output_files()
+
+    def _browse_data_file(self) -> None:
+        selected = filedialog.askopenfilename(
+            title="Select Data File",
+            filetypes=[
+                ("Data files", "*.json *.xml *.csv *.tsv *.txt"),
+                ("All files", "*.*"),
+            ],
+        )
+        if selected:
+            self.data_vars["input_file_path"].set(selected)
 
     def _open_output_folder(self) -> None:
         outdir = Path(self.outdir_var.get()).expanduser()
@@ -434,6 +624,12 @@ class FuturePredictorGUI:
         self._start_run(args + self._output_flags(), "wait_time")
 
     def _run_markov_chain(self) -> None:
+        is_valid, message = self._markov_values_valid()
+        if not is_valid:
+            messagebox.showerror("Invalid Markov Parameters", message)
+            self._validate_markov_inputs()
+            return
+
         args = [
             "markov_chain",
             self.markov_vars["p01"].get().strip(),
@@ -445,12 +641,52 @@ class FuturePredictorGUI:
         ]
         self._start_run(args + self._output_flags(), "markov_chain")
 
+    def _run_branching_process(self) -> None:
+        args = [
+            "branching_process",
+            self.branching_vars["offspring_mean"].get().strip(),
+            self.branching_vars["start_population"].get().strip(),
+            self.branching_vars["number_of_generations"].get().strip(),
+            self.branching_vars["number_of_lineages"].get().strip(),
+            self.branching_vars["random_seed"].get().strip(),
+        ]
+        self._start_run(args + self._output_flags(), "branching_process")
+
+    def _run_bayesian_update(self) -> None:
+        args = [
+            "bayesian_update",
+            self.bayesian_vars["prior_alpha"].get().strip(),
+            self.bayesian_vars["prior_beta"].get().strip(),
+            self.bayesian_vars["observed_successes"].get().strip(),
+            self.bayesian_vars["observed_failures"].get().strip(),
+            self.bayesian_vars["posterior_samples"].get().strip(),
+            self.bayesian_vars["random_seed"].get().strip(),
+        ]
+        self._start_run(args + self._output_flags(), "bayesian_update")
+
+    def _run_data_ingest(self) -> None:
+        input_path = self.data_vars["input_file_path"].get().strip()
+        selected_format = self.data_vars["format"].get().strip() or "auto"
+        args = [
+            "data_ingest",
+            input_path,
+            "--format",
+            selected_format,
+        ]
+        self._start_run(args + self._output_flags(), "data_ingest")
+
     def _set_running_state(self, running: bool) -> None:
         state = "disabled" if running else "normal"
         self.run_rw_btn.configure(state=state)
         self.run_vt_btn.configure(state=state)
         self.run_wt_btn.configure(state=state)
-        self.run_mk_btn.configure(state=state)
+        self.run_bp_btn.configure(state=state)
+        self.run_bu_btn.configure(state=state)
+        self.run_di_btn.configure(state=state)
+        if running:
+            self.run_mk_btn.configure(state="disabled")
+        else:
+            self._validate_markov_inputs()
         self.stop_btn.configure(state="normal" if running else "disabled")
 
     def _start_run(self, sim_args: list[str], label: str) -> None:

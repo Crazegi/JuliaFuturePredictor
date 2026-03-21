@@ -33,13 +33,34 @@ function load_markov_chain_module()::Nothing
     return nothing
 end
 
+function load_branching_process_module()::Nothing
+    if !isdefined(Main, :BranchingProcessOracle)
+        include(joinpath(@__DIR__, "..", "theorems", "branching", "BranchingProcessOracle.jl"))
+    end
+    return nothing
+end
+
+function load_bayesian_update_module()::Nothing
+    if !isdefined(Main, :BayesianUpdateOracle)
+        include(joinpath(@__DIR__, "..", "theorems", "bayesian", "BayesianUpdateOracle.jl"))
+    end
+    return nothing
+end
+
+function load_data_ingestor_module()::Nothing
+    if !isdefined(Main, :DataIngestor)
+        include(joinpath(@__DIR__, "..", "tools", "DataIngestor.jl"))
+    end
+    return nothing
+end
+
 function default_run_name(prefix::AbstractString)::String
     return string(prefix, "_", Dates.format(now(), "yyyymmdd_HHMMSS"))
 end
 
 function usage()::Nothing
     println("Julia Future Predictor")
-    println("This tool has 4 simulations.")
+    println("This tool has 7 commands.")
     println()
     println("1) random_walk (alias: gamblers_ruin)")
     println("   Purpose: Simulate many random paths and estimate chance of hitting boundaries.")
@@ -68,6 +89,27 @@ function usage()::Nothing
     println("   julia --project=. src/start.jl markov_chain <p01> <p10> <start_state1_probability> <number_of_steps> <number_of_paths> [random_seed] [--outdir <folder>] [--name <base_filename>]")
     println("   Example:")
     println("   julia --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42")
+    println()
+    println("5) branching_process")
+    println("   Purpose: Simulate Galton-Watson branching extinction and growth over generations.")
+    println("   Command:")
+    println("   julia --project=. src/start.jl branching_process <offspring_mean> <start_population> <number_of_generations> <number_of_lineages> [random_seed] [--outdir <folder>] [--name <base_filename>]")
+    println("   Example:")
+    println("   julia --project=. src/start.jl branching_process 0.95 10 50 4000 42")
+    println()
+    println("6) bayesian_update")
+    println("   Purpose: Run Beta-Binomial Bayesian updating with posterior diagnostics and credible interval.")
+    println("   Command:")
+    println("   julia --project=. src/start.jl bayesian_update <prior_alpha> <prior_beta> <observed_successes> <observed_failures> [posterior_samples] [random_seed] [--outdir <folder>] [--name <base_filename>]")
+    println("   Example:")
+    println("   julia --project=. src/start.jl bayesian_update 2.0 2.0 37 21 20000 42")
+    println()
+    println("7) data_ingest")
+    println("   Purpose: Normalize external data files (.json/.xml/.csv/.tsv/.txt) into a unified CSV and report.")
+    println("   Command:")
+    println("   julia --project=. src/start.jl data_ingest <input_file_path> [--format <auto|json|xml|csv|tsv|txt>] [--outdir <folder>] [--name <base_filename>]")
+    println("   Example:")
+    println("   julia --project=. src/start.jl data_ingest data/source.json --format auto")
     println()
     println("Tip: Use --help to print this guide anytime.")
     println("Tip: Run with no command to start interactive beginner mode.")
@@ -352,8 +394,11 @@ function run_interactive()::Nothing
     println("  2) Viral trend prediction (SIR)")
     println("  3) Queue wait time prediction")
     println("  4) Markov chain convergence")
+    println("  5) Branching process extinction")
+    println("  6) Bayesian updating")
+    println("  7) Data ingest and normalization")
 
-    choice = prompt_int64("choice", "Enter 1, 2, or 3")
+    choice = prompt_int64("choice", "Enter 1 to 7")
     if choice == 1
         run_interactive_gamblers_ruin()
     elseif choice == 2
@@ -362,8 +407,14 @@ function run_interactive()::Nothing
         run_interactive_wait_time()
     elseif choice == 4
         run_interactive_markov_chain()
+    elseif choice == 5
+        run_interactive_branching_process()
+    elseif choice == 6
+        run_interactive_bayesian_update()
+    elseif choice == 7
+        run_interactive_data_ingest()
     else
-        error("Invalid choice. Please run again and choose 1, 2, 3, or 4.")
+        error("Invalid choice. Please run again and choose 1, 2, 3, 4, 5, 6, or 7.")
     end
 
     return nothing
@@ -464,6 +515,87 @@ function run_markov_chain(args::Vector{String})::Nothing
     return nothing
 end
 
+function run_branching_process(args::Vector{String})::Nothing
+    positional_args, output_options = parse_output_options(args, "branching_process")
+
+    if !(length(positional_args) in (4, 5))
+        error("branching_process needs 4 required inputs plus optional random_seed. Run with --help to see each input explained.")
+    end
+
+    offspring_mean = parse_float64(positional_args[1], "offspring_mean")
+    start_population = parse_int64(positional_args[2], "start_population")
+    n_generations = parse_int64(positional_args[3], "number_of_generations")
+    n_lineages = parse_int64(positional_args[4], "number_of_lineages")
+    seed = length(positional_args) == 5 ? parse_int64(positional_args[5], "random_seed") : Int64(20260320)
+
+    load_branching_process_module()
+    bp_mod = Base.invokelatest(getfield, Main, :BranchingProcessOracle)
+    bp_ctor = Base.invokelatest(getfield, bp_mod, :BranchingParams)
+    bp_run = Base.invokelatest(getfield, bp_mod, :run_oracle)
+    params = Base.invokelatest(bp_ctor, offspring_mean, start_population, n_generations, n_lineages, seed)
+    result = Base.invokelatest(bp_run, params; outdir = output_options.outdir, base_filename = output_options.base_filename)
+    append_run_history("branching_process", output_options, result)
+    return nothing
+end
+
+function run_bayesian_update(args::Vector{String})::Nothing
+    positional_args, output_options = parse_output_options(args, "bayesian_update")
+
+    if !(length(positional_args) in (4, 5, 6))
+        error("bayesian_update needs 4 required inputs and optional posterior_samples and random_seed. Run with --help to see each input explained.")
+    end
+
+    prior_alpha = parse_float64(positional_args[1], "prior_alpha")
+    prior_beta = parse_float64(positional_args[2], "prior_beta")
+    observed_successes = parse_int64(positional_args[3], "observed_successes")
+    observed_failures = parse_int64(positional_args[4], "observed_failures")
+    posterior_samples = length(positional_args) >= 5 ? parse_int64(positional_args[5], "posterior_samples") : Int64(20000)
+    seed = length(positional_args) == 6 ? parse_int64(positional_args[6], "random_seed") : Int64(20260320)
+
+    load_bayesian_update_module()
+    bu_mod = Base.invokelatest(getfield, Main, :BayesianUpdateOracle)
+    bu_ctor = Base.invokelatest(getfield, bu_mod, :BayesianParams)
+    bu_run = Base.invokelatest(getfield, bu_mod, :run_oracle)
+    params = Base.invokelatest(bu_ctor, prior_alpha, prior_beta, observed_successes, observed_failures, posterior_samples, seed)
+    result = Base.invokelatest(bu_run, params; outdir = output_options.outdir, base_filename = output_options.base_filename)
+    append_run_history("bayesian_update", output_options, result)
+    return nothing
+end
+
+function run_data_ingest(args::Vector{String})::Nothing
+    positional_args, output_options = parse_output_options(args, "data_ingest")
+
+    format = "auto"
+    filtered = String[]
+    i = 1
+    while i <= length(positional_args)
+        token = positional_args[i]
+        if token == "--format"
+            i < length(positional_args) || error("Missing value for --format. Example: --format json")
+            format = lowercase(positional_args[i + 1])
+            i += 2
+        else
+            push!(filtered, token)
+            i += 1
+        end
+    end
+
+    if length(filtered) != 1
+        error("data_ingest requires exactly one input file path. Run with --help for examples.")
+    end
+
+    input_path = filtered[1]
+
+    load_data_ingestor_module()
+    di_mod = Base.invokelatest(getfield, Main, :DataIngestor)
+    di_ctor = Base.invokelatest(getfield, di_mod, :IngestParams)
+    di_run = Base.invokelatest(getfield, di_mod, :run_handler)
+    params = Base.invokelatest(di_ctor, input_path, format)
+    result = Base.invokelatest(di_run, params; outdir = output_options.outdir, base_filename = output_options.base_filename)
+    append_run_history("data_ingest", output_options, result)
+    return nothing
+end
+
 function run_interactive_markov_chain()::Nothing
     println()
     println("Interactive Mode: Markov Chain Convergence")
@@ -488,6 +620,75 @@ function run_interactive_markov_chain()::Nothing
     mc_run = Base.invokelatest(getfield, mc_mod, :run_oracle)
     params = Base.invokelatest(mc_ctor, p01, p10, start_state1_probability, n_steps, n_paths, random_seed)
     Base.invokelatest(mc_run, params; state0_name = state0_name, state1_name = state1_name, outdir = outdir, base_filename = base_filename)
+    return nothing
+end
+
+function run_interactive_branching_process()::Nothing
+    println()
+    println("Interactive Mode: Branching Process Extinction")
+    println("Answer each parameter below.")
+
+    population_name = prompt_text("population_name", "Name of the branching quantity", default = "population")
+    offspring_mean = prompt_float64("offspring_mean", "Mean offspring count per individual per generation")
+    start_population = prompt_int64("start_population", "Initial population at generation 0", default = Int64(10))
+    n_generations = prompt_int64("number_of_generations", "How many generations to simulate", default = Int64(50))
+    n_lineages = prompt_int64("number_of_lineages", "How many independent lineages to simulate", default = Int64(4000))
+    random_seed = prompt_int64("random_seed", "Random seed for reproducible results", default = Int64(20260320))
+    outdir, base_filename = prompt_output_config("branching_process")
+
+    println()
+    println("Running branching process oracle with your inputs...")
+    load_branching_process_module()
+    bp_mod = Base.invokelatest(getfield, Main, :BranchingProcessOracle)
+    bp_ctor = Base.invokelatest(getfield, bp_mod, :BranchingParams)
+    bp_run = Base.invokelatest(getfield, bp_mod, :run_oracle)
+    params = Base.invokelatest(bp_ctor, offspring_mean, start_population, n_generations, n_lineages, random_seed)
+    Base.invokelatest(bp_run, params; population_name = population_name, outdir = outdir, base_filename = base_filename)
+    return nothing
+end
+
+function run_interactive_bayesian_update()::Nothing
+    println()
+    println("Interactive Mode: Bayesian Updating")
+    println("Answer each parameter below.")
+
+    event_name = prompt_text("event_name", "Name of the success event", default = "success")
+    prior_alpha = prompt_float64("prior_alpha", "Prior alpha for Beta(alpha, beta)", default = 2.0)
+    prior_beta = prompt_float64("prior_beta", "Prior beta for Beta(alpha, beta)", default = 2.0)
+    observed_successes = prompt_int64("observed_successes", "Number of observed successes", default = Int64(37))
+    observed_failures = prompt_int64("observed_failures", "Number of observed failures", default = Int64(21))
+    posterior_samples = prompt_int64("posterior_samples", "Posterior Monte Carlo sample count", default = Int64(20000))
+    random_seed = prompt_int64("random_seed", "Random seed for reproducible results", default = Int64(20260320))
+    outdir, base_filename = prompt_output_config("bayesian_update")
+
+    println()
+    println("Running Bayesian update oracle with your inputs...")
+    load_bayesian_update_module()
+    bu_mod = Base.invokelatest(getfield, Main, :BayesianUpdateOracle)
+    bu_ctor = Base.invokelatest(getfield, bu_mod, :BayesianParams)
+    bu_run = Base.invokelatest(getfield, bu_mod, :run_oracle)
+    params = Base.invokelatest(bu_ctor, prior_alpha, prior_beta, observed_successes, observed_failures, posterior_samples, random_seed)
+    Base.invokelatest(bu_run, params; event_name = event_name, outdir = outdir, base_filename = base_filename)
+    return nothing
+end
+
+function run_interactive_data_ingest()::Nothing
+    println()
+    println("Interactive Mode: Data Ingest")
+    println("Answer each parameter below.")
+
+    input_path = prompt_text("input_file_path", "Path to source data file (.json, .xml, .csv, .tsv, .txt)")
+    format = lowercase(prompt_text("format", "Format override: auto/json/xml/csv/tsv/txt", default = "auto"))
+    outdir, base_filename = prompt_output_config("data_ingest")
+
+    println()
+    println("Running data ingest with your inputs...")
+    load_data_ingestor_module()
+    di_mod = Base.invokelatest(getfield, Main, :DataIngestor)
+    di_ctor = Base.invokelatest(getfield, di_mod, :IngestParams)
+    di_run = Base.invokelatest(getfield, di_mod, :run_handler)
+    params = Base.invokelatest(di_ctor, input_path, format)
+    Base.invokelatest(di_run, params; outdir = outdir, base_filename = base_filename)
     return nothing
 end
 
@@ -516,6 +717,12 @@ function main(args::Vector{String} = ARGS)::Nothing
             run_wait_time(cmd_args)
         elseif cmd == "markov_chain"
             run_markov_chain(cmd_args)
+        elseif cmd == "branching_process"
+            run_branching_process(cmd_args)
+        elseif cmd == "bayesian_update"
+            run_bayesian_update(cmd_args)
+        elseif cmd == "data_ingest"
+            run_data_ingest(cmd_args)
         else
             error("Unknown command '$(cmd)'. Use --help to see available commands.")
         end

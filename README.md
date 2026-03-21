@@ -58,8 +58,16 @@ julia --project=. src/start.jl random_walk 25 50 0.49 300 400 42
 julia --project=. src/start.jl viral_trend 0.45 0.12 0.99 0.01 0.0 120 0.25
 julia --project=. src/start.jl wait_time 3.2 4.5 2 30
 julia --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42
+julia --project=. src/start.jl branching_process 0.95 10 50 4000 42
+julia --project=. src/start.jl bayesian_update 2.0 2.0 37 21 20000 42
+julia --project=. src/start.jl data_ingest data/source.json --format auto
 ```
 - Use `--outdir` and `--name` to customize output folder and file base name.
+
+### Data Ingest Handler
+- Supported formats: `.json`, `.xml`, `.csv`, `.tsv`, `.txt`
+- Normalizes source input into a consistent CSV schema for downstream theorem analysis.
+- Saves summary and HTML report artifacts just like theorem runs.
 
 ### 3. Try the Coupon Collector & Organizer
 
@@ -75,7 +83,7 @@ julia --project=. src/theorems/collection/coupon_collector_and_theorem_organizer
 python tools/julia_future_predictor_gui.py
 ```
 - Pick your Julia executable (or leave default if `julia` is on PATH).
-- Fill in parameters for Random Walk, Viral Trend, or Wait Time.
+- Fill in parameters for Random Walk, Viral Trend, Wait Time, Markov Chain, Branching, Bayesian Updating, or Data Ingest.
 - Click run and watch live logs in the GUI.
 - Use "Open Output" to jump directly to generated files.
 

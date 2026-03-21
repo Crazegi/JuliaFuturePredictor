@@ -4,6 +4,8 @@ using Random
 using Statistics
 using Plots
 
+include(joinpath(@__DIR__, "..", "..", "tools", "ReportWriter.jl"))
+
 export MarkovParams, run_oracle, validate
 
 struct MarkovParams
@@ -132,7 +134,7 @@ function run_oracle(
 
     report_path = joinpath(outdir, base_filename * "_report.html")
     if save_report
-        write_html_report(
+        ReportWriter.write_html_report(
             report_path,
             "Markov Chain Oracle Report",
             "Two-state chain convergence dashboard",
@@ -167,175 +169,6 @@ function run_oracle(
         data_path = data_path,
         report_path = report_path,
     )
-end
-
-function html_escape(value::AbstractString)::String
-    escaped = replace(value, "&" => "&amp;")
-    escaped = replace(escaped, "<" => "&lt;")
-    escaped = replace(escaped, ">" => "&gt;")
-    escaped = replace(escaped, '"' => "&quot;")
-    return replace(escaped, "'" => "&#39;")
-end
-
-function write_html_report(
-    report_path::String,
-    title::String,
-    subtitle::String,
-    metrics::Vector{Tuple{String, String}},
-    artifacts::Vector{Tuple{String, String}},
-    preview_image_path::String,
-)::Nothing
-    metric_cards = join(
-        [
-            "<article class=\"card\"><h3>$(html_escape(k))</h3><p>$(html_escape(v))</p></article>" for (k, v) in metrics
-        ],
-        "\n",
-    )
-    artifact_items = join(
-        [
-            "<li><span>$(html_escape(name))</span><a href=\"$(html_escape(path))\">open</a></li>" for (name, path) in artifacts
-        ],
-        "\n",
-    )
-
-    html = """
-<!doctype html>
-<html lang=\"en\">
-<head>
-    <meta charset=\"utf-8\" />
-    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
-    <title>$(html_escape(title))</title>
-    <style>
-        :root {
-            --bg: #f2f5f7;
-            --surface: #ffffff;
-            --ink: #10222b;
-            --muted: #4e6671;
-            --line: #d8e2e7;
-            --accent: #0e8a8a;
-            --accent-soft: #d8f0ef;
-            --shadow: 0 18px 40px rgba(16, 34, 43, 0.08);
-        }
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            font-family: Segoe UI, Arial, sans-serif;
-            color: var(--ink);
-            background:
-                radial-gradient(circle at 15% -10%, #dff5f3 0%, transparent 45%),
-                radial-gradient(circle at 90% 0%, #ffe7cc 0%, transparent 35%),
-                linear-gradient(160deg, #eef3f6 0%, #f9fbfc 100%);
-            min-height: 100vh;
-            padding: 28px 16px 44px;
-        }
-        .shell {
-            max-width: 1040px;
-            margin: 0 auto;
-            display: grid;
-            gap: 18px;
-        }
-        .hero {
-            background: linear-gradient(135deg, #ffffff 0%, #f5fbfb 100%);
-            border: 1px solid var(--line);
-            border-radius: 22px;
-            box-shadow: var(--shadow);
-            padding: 24px;
-        }
-        h1 { margin: 0 0 8px; }
-        .sub { margin: 0; color: var(--muted); }
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-            gap: 12px;
-        }
-        .card {
-            background: var(--surface);
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            padding: 14px;
-            box-shadow: 0 8px 22px rgba(16, 34, 43, 0.05);
-        }
-        .card h3 {
-            margin: 0;
-            color: var(--muted);
-            font-size: 0.84rem;
-            text-transform: uppercase;
-        }
-        .card p { margin: 8px 0 0; font-size: 1.05rem; }
-        .panel {
-            background: var(--surface);
-            border: 1px solid var(--line);
-            border-radius: 20px;
-            box-shadow: var(--shadow);
-            overflow: hidden;
-        }
-        .panel h2 {
-            margin: 0;
-            padding: 16px 18px;
-            border-bottom: 1px solid var(--line);
-            font-size: 1.05rem;
-        }
-        .preview {
-            display: block;
-            width: 100%;
-            max-height: 480px;
-            object-fit: contain;
-            background: #f9fbfb;
-        }
-        ul { list-style: none; margin: 0; padding: 8px 14px 14px; }
-        li {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px dashed var(--line);
-            padding: 10px 4px;
-            gap: 8px;
-            font-size: 0.95rem;
-        }
-        li:last-child { border-bottom: none; }
-        a {
-            text-decoration: none;
-            color: #0b6f8a;
-            background: var(--accent-soft);
-            border: 1px solid #b8dfdd;
-            border-radius: 999px;
-            padding: 4px 10px;
-            font-size: 0.8rem;
-            font-weight: 600;
-        }
-        .foot { color: #5f747e; font-size: 0.82rem; text-align: right; }
-    </style>
-</head>
-<body>
-    <main class=\"shell\">
-        <section class=\"hero\">
-            <h1>$(html_escape(title))</h1>
-            <p class=\"sub\">$(html_escape(subtitle))</p>
-        </section>
-        <section class=\"grid\">
-            $(metric_cards)
-        </section>
-        <section class=\"panel\">
-            <h2>Chart preview</h2>
-            <img class=\"preview\" src=\"$(html_escape(preview_image_path))\" alt=\"Simulation chart preview\" />
-        </section>
-        <section class=\"panel\">
-            <h2>Saved artifacts</h2>
-            <ul>
-                $(artifact_items)
-            </ul>
-        </section>
-        <p class=\"foot\">Generated by Julia Future Predictor</p>
-    </main>
-</body>
-</html>
-"""
-
-    open(report_path, "w") do io
-        write(io, html)
-    end
-
-    return nothing
 end
 
 end
