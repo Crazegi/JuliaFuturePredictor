@@ -156,7 +156,7 @@ function usage()::Nothing
     println("9) scenario")
     println("   Purpose: Run a YAML scenario file with one or more theorem runs.")
     println("   Command:")
-    println("   julia --project=. src/start.jl scenario <scenario_file.yaml> [--outdir <folder>] [--name <run_name_prefix>]")
+    println("   julia --project=. src/start.jl scenario <scenario_file.yaml> [--outdir <folder>] [--name <run_name_prefix>] [--continue-on-error]")
     println("   Example:")
     println("   julia --project=. src/start.jl scenario examples/scenarios/minimal_batch.yaml --outdir output")
     println()

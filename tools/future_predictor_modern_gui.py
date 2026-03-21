@@ -624,6 +624,10 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
         scenario_path_row.addWidget(scenario_browse_button)
         scenario_layout.addRow("Scenario File:", scenario_path_row)
 
+        self.scenario_continue_on_error = QtWidgets.QCheckBox("Continue batch when a run fails")
+        self.scenario_continue_on_error.setChecked(False)
+        scenario_layout.addRow("Failure Policy:", self.scenario_continue_on_error)
+
         run_scenario_btn = QtWidgets.QPushButton("Run Scenario")
         run_scenario_btn.clicked.connect(self._run_scenario_file)
         scenario_layout.addRow(run_scenario_btn)
@@ -887,6 +891,8 @@ class ModernFuturePredictor(QtWidgets.QMainWindow):
         args = ["scenario", str(scenario_path), "--outdir", str(outdir_path)]
         if run_name:
             args.extend(["--name", run_name])
+        if self.scenario_continue_on_error.isChecked():
+            args.append("--continue-on-error")
 
         cmd = [julia_exec, "--project=.", str(get_repo_root() / "src" / "start.jl")] + args
 

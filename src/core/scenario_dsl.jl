@@ -10,9 +10,101 @@ const SUPPORTED_SCENARIO_THEOREMS = (
     "bayesian_update",
     "secretary_theorem",
 )
+const SCENARIO_ALLOWED_SPEC_KEYS = Set(["name", "description", "runs"])
+const SCENARIO_ALLOWED_RUN_KEYS = Set(["id", "theorem", "params", "output"])
+const SCENARIO_ALLOWED_OUTPUT_KEYS = Set(["directory", "name"])
+
+const SCENARIO_PARAM_ALIASES = Dict{String, Dict{String, Vector{String}}}(
+    "random_walk" => Dict(
+        "initial_level" => ["initial_level", "start_level"],
+        "target_level" => ["target_level", "goal_level"],
+        "up_step_probability" => ["up_step_probability", "p_win"],
+        "number_of_simulations" => ["number_of_simulations", "n_paths"],
+        "max_steps_per_simulation" => ["max_steps_per_simulation", "max_steps"],
+        "random_seed" => ["random_seed", "rng_seed", "seed"],
+    ),
+    "viral_trend" => Dict(
+        "spread_rate" => ["spread_rate", "beta"],
+        "recovery_rate" => ["recovery_rate", "gamma"],
+        "start_susceptible" => ["start_susceptible", "s0"],
+        "start_infected" => ["start_infected", "i0"],
+        "start_recovered" => ["start_recovered", "r0"],
+        "days_to_simulate" => ["days_to_simulate", "tmax"],
+        "time_step_days" => ["time_step_days", "dt"],
+    ),
+    "wait_time" => Dict(
+        "arrivals_per_time_unit" => ["arrivals_per_time_unit", "arrival_rate", "lambda"],
+        "service_per_server_per_time_unit" => ["service_per_server_per_time_unit", "service_rate", "mu"],
+        "number_of_servers" => ["number_of_servers", "servers"],
+        "max_people_to_plot" => ["max_people_to_plot", "max_n"],
+    ),
+    "markov_chain" => Dict(
+        "p01" => ["p01"],
+        "p10" => ["p10"],
+        "start_state1_probability" => ["start_state1_probability", "start_p1"],
+        "number_of_steps" => ["number_of_steps", "n_steps"],
+        "number_of_paths" => ["number_of_paths", "n_paths"],
+        "random_seed" => ["random_seed", "rng_seed", "seed"],
+    ),
+    "branching_process" => Dict(
+        "offspring_mean" => ["offspring_mean"],
+        "start_population" => ["start_population"],
+        "number_of_generations" => ["number_of_generations", "n_generations"],
+        "number_of_lineages" => ["number_of_lineages", "n_lineages"],
+        "random_seed" => ["random_seed", "rng_seed", "seed"],
+    ),
+    "bayesian_update" => Dict(
+        "prior_alpha" => ["prior_alpha"],
+        "prior_beta" => ["prior_beta"],
+        "observed_successes" => ["observed_successes"],
+        "observed_failures" => ["observed_failures"],
+        "posterior_samples" => ["posterior_samples"],
+        "random_seed" => ["random_seed", "rng_seed", "seed"],
+    ),
+    "secretary_theorem" => Dict(
+        "number_of_candidates" => ["number_of_candidates", "n_candidates"],
+        "number_of_trials" => ["number_of_trials", "n_trials"],
+        "random_seed" => ["random_seed", "rng_seed", "seed"],
+    ),
+)
 
 function _scenario_error(msg::AbstractString)
     throw(ArgumentError("Scenario DSL error: " * String(msg)))
+end
+
+function _validate_allowed_keys(dict::Dict{String, Any}, allowed::Set{String}, context::AbstractString)::Nothing
+    extras = sort([k for k in keys(dict) if !(k in allowed)])
+    if !isempty(extras)
+        _scenario_error("$(context) has unknown field(s): $(join(extras, ", ")).")
+    end
+    return nothing
+end
+
+function _collect_aliases(alias_map::Dict{String, Vector{String}})::Set{String}
+    out = Set{String}()
+    for values in values(alias_map)
+        for key in values
+            push!(out, key)
+        end
+    end
+    return out
+end
+
+function _validate_no_unknown_params(theorem::String, params_dict::Dict{String, Any}, context::AbstractString)::Nothing
+    alias_map = get(SCENARIO_PARAM_ALIASES, theorem, Dict{String, Vector{String}}())
+    allowed_keys = _collect_aliases(alias_map)
+    extras = sort([k for k in keys(params_dict) if !(k in allowed_keys)])
+    if !isempty(extras)
+        _scenario_error("$(context) contains unknown parameter(s) for theorem '$(theorem)': $(join(extras, ", ")).")
+    end
+    return nothing
+end
+
+function _csv_escape(value::AbstractString)::String
+    if occursin(',', value) || occursin('"', value) || occursin('\n', value)
+        return string('"', replace(value, '"' => "\"\""), '"')
+    end
+    return value
 end
 
 function _as_dict(value, context::AbstractString)::Dict{String, Any}
@@ -90,10 +182,13 @@ function _load_scenario_spec(path::String)::Dict{String, Any}
     root_dict = _as_dict(root, "Top-level scenario file")
 
     spec = if haskey(root_dict, "scenario")
+        _validate_allowed_keys(root_dict, Set(["scenario"]), "Top-level scenario file")
         _as_dict(root_dict["scenario"], "scenario")
     else
         root_dict
     end
+
+    _validate_allowed_keys(spec, SCENARIO_ALLOWED_SPEC_KEYS, "scenario")
 
     haskey(spec, "runs") || _scenario_error("Scenario must include a runs list.")
     _ = _as_vector(spec["runs"], "scenario.runs")
@@ -243,12 +338,13 @@ function _dispatch_scenario_run(theorem::String, params_dict::Dict{String, Any},
     _scenario_error("Unsupported theorem '$(theorem)'. Supported: $(join(SUPPORTED_SCENARIO_THEOREMS, ", ")).")
 end
 
-function _parse_scenario_command_args(args::Vector{String})::Tuple{String, Union{Nothing, String}, Union{Nothing, String}}
-    length(args) >= 1 || _scenario_error("Usage: scenario <scenario_file.yaml> [--outdir <folder>] [--name <prefix>]")
+function _parse_scenario_command_args(args::Vector{String})::Tuple{String, Union{Nothing, String}, Union{Nothing, String}, Bool}
+    length(args) >= 1 || _scenario_error("Usage: scenario <scenario_file.yaml> [--outdir <folder>] [--name <prefix>] [--continue-on-error]")
 
     scenario_file = ""
     outdir_override::Union{Nothing, String} = nothing
     name_prefix::Union{Nothing, String} = nothing
+    continue_on_error = false
 
     i = 1
     while i <= length(args)
@@ -261,6 +357,9 @@ function _parse_scenario_command_args(args::Vector{String})::Tuple{String, Union
             i < length(args) || _scenario_error("Missing value for --name")
             name_prefix = args[i + 1]
             i += 2
+        elseif token == "--continue-on-error"
+            continue_on_error = true
+            i += 1
         elseif startswith(token, "--")
             _scenario_error("Unknown scenario option: $(token)")
         elseif isempty(scenario_file)
@@ -272,11 +371,11 @@ function _parse_scenario_command_args(args::Vector{String})::Tuple{String, Union
     end
 
     isempty(scenario_file) && _scenario_error("Scenario file path is required.")
-    return scenario_file, outdir_override, name_prefix
+    return scenario_file, outdir_override, name_prefix, continue_on_error
 end
 
 function run_scenario(args::Vector{String})::Nothing
-    scenario_file, outdir_override, name_prefix = _parse_scenario_command_args(args)
+    scenario_file, outdir_override, name_prefix, continue_on_error = _parse_scenario_command_args(args)
     spec = _load_scenario_spec(scenario_file)
 
     scenario_name = haskey(spec, "name") ? _to_string(spec["name"], "scenario.name") : splitext(basename(scenario_file))[1]
@@ -291,39 +390,52 @@ function run_scenario(args::Vector{String})::Nothing
     aggregate_summary_path = joinpath(scenario_outdir, string(scenario_name, "_scenario_summary.txt"))
     aggregate_csv_path = joinpath(scenario_outdir, string(scenario_name, "_scenario_results.csv"))
 
-    statuses = Vector{Tuple{String, String, String, String}}()
+    statuses = Vector{Tuple{String, String, String, String, String}}()
 
     open(aggregate_csv_path, "w") do io
-        println(io, "run_id,theorem,status,base_filename")
+        println(io, "run_id,theorem,status,base_filename,error_message")
         for (idx, run_any) in enumerate(runs)
             run_dict = _as_dict(run_any, "scenario.runs[$(idx)]")
+            _validate_allowed_keys(run_dict, SCENARIO_ALLOWED_RUN_KEYS, "scenario.runs[$(idx)]")
 
             run_id = haskey(run_dict, "id") ? _to_string(run_dict["id"], "scenario.runs[$(idx)].id") : string("run_", idx)
             isempty(run_id) && _scenario_error("scenario.runs[$(idx)].id cannot be empty.")
             run_id in seen_ids && _scenario_error("Duplicate run id found: $(run_id)")
             push!(seen_ids, run_id)
 
-            theorem = lowercase(_to_string(_get_with_aliases(run_dict, ["theorem"], "scenario.runs[$(idx)].theorem"), "scenario.runs[$(idx)].theorem"))
-            theorem in SUPPORTED_SCENARIO_THEOREMS || _scenario_error("Unsupported theorem '$(theorem)' in run id '$(run_id)'.")
-
-            params_dict = _as_dict(_get_with_aliases(run_dict, ["params"], "scenario.runs[$(idx)].params"), "scenario.runs[$(idx)].params")
-            output_dict = haskey(run_dict, "output") ? _as_dict(run_dict["output"], "scenario.runs[$(idx)].output") : Dict{String, Any}()
-            options = _resolve_run_output(scenario_name, theorem, run_id, output_dict, outdir_override, name_prefix)
-
-            output_key = string(options.outdir, "|", options.base_filename)
-            output_key in seen_outputs && _scenario_error("Duplicate output target detected for run id '$(run_id)': $(options.outdir)/$(options.base_filename)")
-            push!(seen_outputs, output_key)
-
+            theorem = "unknown"
+            base_filename = ""
             try
+                theorem = lowercase(_to_string(_get_with_aliases(run_dict, ["theorem"], "scenario.runs[$(idx)].theorem"), "scenario.runs[$(idx)].theorem"))
+                theorem in SUPPORTED_SCENARIO_THEOREMS || _scenario_error("Unsupported theorem '$(theorem)' in run id '$(run_id)'.")
+
+                params_dict = _as_dict(_get_with_aliases(run_dict, ["params"], "scenario.runs[$(idx)].params"), "scenario.runs[$(idx)].params")
+                output_dict = haskey(run_dict, "output") ? _as_dict(run_dict["output"], "scenario.runs[$(idx)].output") : Dict{String, Any}()
+                _validate_allowed_keys(output_dict, SCENARIO_ALLOWED_OUTPUT_KEYS, "scenario.runs[$(idx)].output")
+                _validate_no_unknown_params(theorem, params_dict, "scenario.runs[$(idx)].params")
+
+                options = _resolve_run_output(scenario_name, theorem, run_id, output_dict, outdir_override, name_prefix)
+                base_filename = options.base_filename
+
+                output_key = string(options.outdir, "|", options.base_filename)
+                output_key in seen_outputs && _scenario_error("Duplicate output target detected for run id '$(run_id)': $(options.outdir)/$(options.base_filename)")
+                push!(seen_outputs, output_key)
+
                 result = _dispatch_scenario_run(theorem, params_dict, options)
                 append_run_history(theorem, options, result)
-                push!(statuses, (run_id, theorem, "success", options.base_filename))
-                println(io, "$(run_id),$(theorem),success,$(options.base_filename)")
+                push!(statuses, (run_id, theorem, "success", options.base_filename, ""))
+                println(io, string(_csv_escape(run_id), ",", _csv_escape(theorem), ",success,", _csv_escape(options.base_filename), ","))
                 println("Scenario run completed: id=$(run_id), theorem=$(theorem), output=$(options.base_filename)")
             catch err
-                push!(statuses, (run_id, theorem, "failed", options.base_filename))
-                println(io, "$(run_id),$(theorem),failed,$(options.base_filename)")
-                _scenario_error("Run '$(run_id)' failed: $(err)")
+                err_msg = string(err)
+                failed_name = isempty(base_filename) ? string("failed_", run_id) : base_filename
+                push!(statuses, (run_id, theorem, "failed", failed_name, err_msg))
+                println(io, string(_csv_escape(run_id), ",", _csv_escape(theorem), ",failed,", _csv_escape(failed_name), ",", _csv_escape(err_msg)))
+                if continue_on_error
+                    println("Scenario run failed: id=$(run_id), theorem=$(theorem), error=$(err_msg)")
+                else
+                    _scenario_error("Run '$(run_id)' failed: $(err_msg)")
+                end
             end
         end
     end
@@ -334,12 +446,14 @@ function run_scenario(args::Vector{String})::Nothing
         println(io, "Scenario file: $(scenario_file)")
         println(io, "Total runs: $(length(statuses))")
         success_count = count(x -> x[3] == "success", statuses)
+        failed_count = length(statuses) - success_count
         println(io, "Succeeded: $(success_count)")
-        println(io, "Failed: $(length(statuses) - success_count)")
+        println(io, "Failed: $(failed_count)")
+        println(io, "Continue on error: $(continue_on_error)")
         println(io, "")
-        println(io, "run_id,theorem,status,base_filename")
+        println(io, "run_id,theorem,status,base_filename,error_message")
         for item in statuses
-            println(io, "$(item[1]),$(item[2]),$(item[3]),$(item[4])")
+            println(io, string(item[1], ",", item[2], ",", item[3], ",", item[4], ",", item[5]))
         end
         println(io, "")
         println(io, "Detailed CSV: $(aggregate_csv_path)")
@@ -347,5 +461,9 @@ function run_scenario(args::Vector{String})::Nothing
 
     println("Scenario complete. Summary: $(aggregate_summary_path)")
     println("Scenario complete. Results CSV: $(aggregate_csv_path)")
+    failures = count(x -> x[3] == "failed", statuses)
+    if failures > 0
+        _scenario_error("Scenario completed with $(failures) failed run(s). See $(aggregate_summary_path)")
+    end
     return nothing
 end

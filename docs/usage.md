@@ -16,8 +16,11 @@
 - Optional overrides:
   - `--outdir <folder>` sets output directory for all runs in the scenario.
   - `--name <prefix>` prefixes run filenames when a run does not define `output.name`.
+  - `--continue-on-error` continues running later entries even if one run fails; command still exits non-zero if any run failed.
 - Scenario examples are in `examples/scenarios/`.
 - Supported theorem keys in YAML: `random_walk`, `viral_trend`, `wait_time`, `markov_chain`, `branching_process`, `bayesian_update`, `secretary_theorem`.
+- Validation is strict: unknown keys in `scenario`, `runs`, `output`, or theorem `params` fail validation.
+- Full field reference: `docs/scenario_schema.md`.
 
 ### Performance: Multi-Core and NUMA
 - For best throughput, start Julia with all available threads:

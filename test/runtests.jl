@@ -65,3 +65,70 @@ end
         @test isfile(joinpath(dir, "run_history.csv"))
     end
 end
+
+@testset "Scenario DSL Strict Key Validation" begin
+    mktempdir() do dir
+        scenario_path = joinpath(dir, "bad_params.yaml")
+        write(
+            scenario_path,
+            """
+scenario:
+  name: strict_validation_case
+  runs:
+    - id: bad_markov
+      theorem: markov_chain
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_state1_probability: 0.10
+        number_of_steps: 20
+        number_of_paths: 200
+        typo_field: 999
+""",
+        )
+
+        @test_throws ArgumentError run_scenario([scenario_path, "--outdir", dir])
+    end
+end
+
+@testset "Scenario DSL Continue On Error" begin
+    mktempdir() do dir
+        scenario_path = joinpath(dir, "continue_on_error.yaml")
+        write(
+            scenario_path,
+            """
+scenario:
+  name: continue_error_case
+  runs:
+    - id: first_bad
+      theorem: markov_chain
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_state1_probability: 0.10
+        number_of_steps: 20
+        number_of_paths: 200
+        typo_field: 999
+      output:
+        directory: output
+        name: should_fail_first
+    - id: second_good
+      theorem: wait_time
+      params:
+        arrivals_per_time_unit: 3.2
+        service_per_server_per_time_unit: 4.5
+        number_of_servers: 2
+        max_people_to_plot: 15
+      output:
+        directory: output
+        name: should_succeed_second
+""",
+        )
+
+        @test_throws ArgumentError run_scenario([scenario_path, "--outdir", dir, "--continue-on-error"])
+        @test isfile(joinpath(dir, "continue_error_case_scenario_results.csv"))
+        csv = read(joinpath(dir, "continue_error_case_scenario_results.csv"), String)
+        @test occursin("first_bad,markov_chain,failed", csv)
+        @test occursin("second_good,wait_time,success", csv)
+    end
+end

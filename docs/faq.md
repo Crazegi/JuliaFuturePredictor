@@ -13,7 +13,7 @@ A: No, the GUI requires Python and PySide6.
 A: In the `output/` directory.
 
 **Q: Can I run multiple theorem jobs without writing Julia code?**
-A: Yes. Use the YAML scenario DSL command: `julia --project=. src/start.jl scenario <scenario_file.yaml>`. Example files are in `examples/scenarios/`.
+A: Yes. Use the YAML scenario DSL command: `julia --project=. src/start.jl scenario <scenario_file.yaml>`. Add `--continue-on-error` if you want the batch to keep running after a failed run. Example files are in `examples/scenarios/`.
 
 **Q: How do I contribute?**
 A: See [contributing.md](contributing.md).

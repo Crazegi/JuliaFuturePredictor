@@ -22,7 +22,6 @@ scenario:
         service_per_server_per_time_unit: 4.5
         number_of_servers: 2
         max_people_to_plot: 20
-        random_seed: 20260320
       output:
         directory: output
         name: wait_time_smoke_batch
