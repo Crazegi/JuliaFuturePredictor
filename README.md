@@ -1,302 +1,235 @@
-
-# Julia Future Predictor & Theorem Playground
+# Julia Future Predictor
 
 [![CI](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/ci.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/codeql.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/codeql.yml)
 [![Snyk](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/snyk.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/snyk.yml)
 [![Release](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/release.yml/badge.svg)](https://github.com/Crazegi/JuliaFuturePredictor/actions/workflows/release.yml)
 
-A modern, beginner-friendly Julia toolkit for probability, queueing, and simulation experiments. Includes interactive CLI tools, a Python GUI, Monte Carlo demos, and automated file organization for theorem-related projects.
+Julia Future Predictor is a theorem simulation toolkit with three ways to run models:
+- direct CLI commands for single runs,
+- a modern Python GUI,
+- a declarative YAML scenario language for reproducible multi-run batches.
 
----
+The scenario language is now a first-class workflow, so users can define experiments without writing Julia or Python code.
 
-## Features
+## Why this project
 
-- **Interactive CLI**: Run probability simulations and queueing models with plain-language prompts or command-line arguments.
-- **Python GUI**: User-friendly interface for running, visualizing, and managing simulations.
-- **Modular Theorem Library**: Each major theorem/model is in its own folder for clarity and easy extension.
-- **Monte Carlo Playground**: Try the Coupon Collector, Markov Chain, Random Walk, and more.
-- **Automated File Organizer**: Instantly sort theorem-related files into concept folders.
-- **Rich Output**: Every run saves charts, CSVs, summaries, and a beautiful HTML dashboard.
-- **Extensible**: Add new models or theorems with minimal boilerplate.
+- Beginner friendly: interactive mode and plain-language defaults.
+- Research ready: batch scenarios with strict validation and reproducible seeds.
+- Output rich: each run can generate chart images, CSV data, summary text, and HTML reports.
+- Modular internals: theorem engines remain isolated by domain, with shared runtime plumbing.
 
----
+## What is new: Scenario DSL
 
-## Table of Contents
+The Scenario DSL allows you to define many theorem runs in one YAML file and execute them in a single command.
 
-- [Project Structure](#project-structure)
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Usage](#usage)
-- [Simulation Modules](#simulation-modules)
-- [Python GUI](#python-gui)
-- [Output Files](#output-files)
-- [Extending](#extending)
-- [Requirements](#requirements)
-- [Quality and Automation](#quality-and-automation)
-- [Troubleshooting](#troubleshooting)
-- [FAQ](#faq)
-- [License](#license)
-- [Credits](#credits)
+Key behavior:
+- strict schema validation (unknown keys are rejected),
+- strict theorem parameter validation (unknown params per theorem are rejected),
+- duplicate run id and duplicate output target detection,
+- optional continue-on-error mode for long batches,
+- aggregate scenario summary and results CSV output.
 
----
+Primary docs:
+- schema quick guide: docs/scenario_schema.md
+- complete language reference: docs/scenario_language_reference.md
 
-## Project Structure
+## Table of contents
 
-```
-JuliaFuturePredictor/
-├── src/
-│   ├── start.jl                # Main entrypoint (run this!)
-│   ├── core/
-│   │   └── app.jl              # CLI logic and simulation dispatcher
-│   ├── theorems/
-│   │   ├── random_walk/
-│   │   │   ├── RandomWalkBoundary.jl
-│   │   │   └── GamblersRuin.jl
-│   │   ├── epidemic/
-│   │   │   └── ViralTrend.jl
-│   │   ├── queueing/
-│   │   │   └── WaitTimeOracle.jl
-│   │   └── collection/
-│   │       └── coupon_collector_and_theorem_organizer.jl
-│   ├── Coupon_Collector/
-│   │   └── temp_validate_coupon.jl
-│   └── tools/
-├── tools/
-│   ├── future_predictor_modern_gui.py # Python GUI
-│   ├── build_gui_exe.ps1              # Windows GUI builder
-│   ├── build_gui_linux.sh             # Linux GUI builder
-│   ├── install_linux_desktop.sh       # Linux desktop integration
-│   └── linux/
-├── output/                     # All generated charts, CSVs, and reports
-├── Project.toml, Manifest.toml  # Julia environment files
-├── README.md
-└── docs/                       # Documentation (deep dives, guides, etc.)
-```
+- Project layout
+- Installation
+- Quick start
+- Scenario DSL quick start
+- CLI commands
+- GUI workflow
+- Output model
+- Theorem catalog
+- Performance and scaling
+- Testing and local validation
+- Documentation map
+- Contributing
 
----
+## Project layout
+
+- src/start.jl: application entrypoint
+- src/core/app.jl: command dispatcher and runtime control
+- src/core/scenario_dsl.jl: YAML DSL parser, validator, and scenario executor
+- src/theorems/: theorem-specific simulation modules
+- tools/future_predictor_modern_gui.py: GUI runner
+- examples/scenarios/: ready-to-run YAML scenario examples
+- docs/: deep dives, architecture notes, and references
+- output/: default generated artifacts
 
 ## Installation
 
-### Prerequisites
-- Julia (1.8+ recommended)
-- (Optional) Python 3.x for GUI
+Prerequisites:
+- Julia 1.10+
+- Python 3.x (for GUI only)
 - Git
 
-### Steps
-1. Clone the repository:
-  ```sh
-  git clone https://github.com/Crazegi/JuliaFuturePredictor.git
-  cd JuliaFuturePredictor
-  ```
-2. Install Julia dependencies:
-  ```julia
-  import Pkg; Pkg.instantiate()
-  ```
-3. (Optional) Set up Python GUI:
-  ```sh
-  pip install PySide6
-  ```
+Setup:
+1. Clone repository.
+2. From repository root, instantiate Julia dependencies:
+   julia --project=. -e "using Pkg; Pkg.instantiate()"
+3. Optional GUI dependency:
+   pip install PySide6
 
----
+## Quick start
 
-## Quick Start
+### Interactive mode
 
-### 1. Run the Interactive CLI
-```sh
-julia src/start.jl
-```
-- Follow the prompts to select a simulation and enter parameters.
+Run with no arguments:
 
-### 2. Run a Simulation Directly
-```sh
+julia --project=. src/start.jl
+
+### Single theorem run
+
+Example Markov command:
+
 julia --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42
-```
-- See `src/core/app.jl` for all available commands and options.
-- For maximum CPU usage, run with `--threads auto`.
 
-```sh
-julia --threads auto --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42
-```
+### Scenario batch run
 
-```sh
-julia --threads auto --project=. src/start.jl markov_chain 0.08 0.20 0.10 200 4000 42 --perf
-```
+Use provided example:
 
-### 3. Try the Coupon Collector & Organizer
-```sh
-julia --project=. src/start.jl coupon_collector 50 1000 42
-```
+julia --project=. src/start.jl scenario examples/scenarios/minimal_batch.yaml --outdir output
 
-### 4. Launch the Python GUI
-```sh
+With failure-tolerant batch execution:
+
+julia --project=. src/start.jl scenario examples/scenarios/mixed_batch.yaml --outdir output --continue-on-error
+
+## Scenario DSL quick start
+
+Minimal valid file:
+
+scenario:
+  name: quick_batch
+  runs:
+    - id: run_markov
+      theorem: markov_chain
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_state1_probability: 0.10
+        number_of_steps: 100
+        number_of_paths: 3000
+
+Run it:
+
+julia --project=. src/start.jl scenario path/to/quick_batch.yaml
+
+Language details:
+- docs/scenario_schema.md
+- docs/scenario_language_reference.md
+
+## CLI commands
+
+Core commands:
+- random_walk (alias gamblers_ruin)
+- viral_trend
+- wait_time
+- markov_chain
+- branching_process
+- bayesian_update
+- data_ingest
+- secretary_theorem
+- scenario
+
+Global behavior:
+- use --help for full command usage,
+- use --perf to print timing summary,
+- use --threads auto for multi-core execution.
+
+Scenario command:
+
+julia --project=. src/start.jl scenario <scenario_file.yaml> [--outdir <folder>] [--name <prefix>] [--continue-on-error]
+
+Semantics:
+- --outdir overrides output.directory for all runs,
+- --name supplies prefix fallback when a run omits output.name,
+- --continue-on-error keeps executing later runs after failures,
+- if any run fails, command exits non-zero after summary files are written.
+
+## GUI workflow
+
+Launch:
+
 python tools/future_predictor_modern_gui.py
-```
-- Pick your Julia executable (or leave default if `julia` is on PATH).
-- Fill in parameters for Random Walk, Viral Trend, Wait Time, Markov Chain, Branching, Bayesian Updating, or Data Ingest.
-- Fill in parameters for Random Walk, Viral Trend, Wait Time, Markov Chain, Branching, Bayesian Updating, Data Ingest, or Secretary Theorem.
-- Click run and watch live logs in the GUI.
-- Use "Open Output" to jump directly to generated files.
 
-#### GUI Highlights
-- Clean, styled interface with output viewer tab
-- Previews text, CSV, PNG, GIF files
-- Quick run naming helper with timestamp
+GUI supports:
+- per-theorem tabs for direct runs,
+- Scenario DSL tab for YAML batch execution,
+- optional continue-on-error toggle in Scenario DSL tab,
+- output file browser with text/image/html preview,
+- live run logs.
 
-#### Build a Windows .exe (Optional)
-```sh
-powershell -ExecutionPolicy Bypass -File tools/build_gui_exe.ps1 -Clean
-```
+## Output model
 
-#### Build a Linux Deployment Bundle (Optional)
-```sh
-bash tools/build_gui_linux.sh --clean
-```
+Per theorem run:
+- PNG chart
+- SVG chart
+- summary text file
+- CSV data file
+- HTML report
+- run_history.csv row
 
----
+Per scenario run:
+- <scenario_name>_scenario_summary.txt
+- <scenario_name>_scenario_results.csv
 
-## Usage
+See docs/output_files.md for artifact specifics by theorem.
 
-- Use the CLI or GUI to run simulations.
-- Output files are saved in `output/` (CSV, HTML, TXT, PNG, SVG).
-- See [docs/usage.md](docs/usage.md) for advanced usage and automation.
+## Theorem catalog
 
----
+- random_walk: absorbing random walk boundary probability
+- viral_trend: SIR dynamic forecast
+- wait_time: M/M/c queue metrics
+- markov_chain: two-state convergence simulation
+- branching_process: Galton-Watson extinction and growth
+- bayesian_update: Beta-Binomial posterior diagnostics
+- secretary_theorem: finite-N optimal stopping analysis
+- data_ingest: normalization of JSON/XML/CSV/TSV/TXT inputs
 
-## Simulation Modules
+## Performance and scaling
 
-- **Random Walk**: Simulates stepwise movement with boundaries.
-- **Markov Chain**: 2-state chain, tracks convergence to stationary probabilities.
-- **Branching Process**: Galton-Watson extinction/growth.
-- **Viral Trend**: SIR model for trend spread/fade.
-- **Queueing**: Wait time and queue length models.
-- **Coupon Collector**: Monte Carlo for collecting all unique items.
-- **Bayesian Update**: Beta-Binomial updating with diagnostics.
-- **Data Ingest**: Normalize external data (JSON/XML/CSV/TSV/TXT) to CSV/report.
-- **Secretary Theorem**: Optimal stopping with finite-N exact curve and 37% rule validation.
+Recommended high-throughput launch:
 
-See [docs/modules.md](docs/modules.md) for file locations and details.
+julia --threads auto --project=. src/start.jl <command> ...
 
----
+Optional NUMA pinning:
+- set JFP_ENABLE_NUMA=1
+- install ThreadPinning.jl
 
-## Python GUI
+For repeatable benchmark traces, use --perf.
 
-- Located at `tools/future_predictor_modern_gui.py`
-- Requires Python 3.x and PySide6
-- Supports all major simulation modules
-- Output viewer tab for quick access to results
-- Build scripts for Windows and Linux deployment
+## Testing and local validation
 
----
+Full test suite:
 
-## Output Files
+julia --project=. test/runtests.jl
 
-- Each run saves:
-  - PNG and SVG charts
-  - CSV data
-  - Summary text
-  - Rich HTML dashboard (open in your browser!)
-  - All files go to the `output/` folder by default
+GUI startup smoke check:
 
-See [docs/output_files.md](docs/output_files.md) for details.
+python tools/future_predictor_modern_gui.py --self-test
 
----
+## Documentation map
 
-## Extending
+Start with:
+- docs/README.md
+- docs/usage.md
+- docs/scenario_schema.md
+- docs/scenario_language_reference.md
 
-- Add new theorems or models as new folders/files under `src/theorems/`.
-- Use the existing folder structure as a template for new concepts.
-- Register new modules in `src/core/app.jl`.
+Deep dives:
+- docs/deepdive_architecture.md
+- docs/deepdive_code_walkthrough.md
+- docs/deepdive_data_structures.md
+- docs/data_flow.md
 
-### Experimental Runtime Upgrades
+## Contributing
 
-- Go batch runner: `experimental/go-runner/`
-- C++/CUDA acceleration scaffold: `experimental/cpp-cuda/`
-
-These are optional tracks for teams that want orchestration in Go and native acceleration with C++/CUDA.
-
----
-
-## Requirements
-
-- Julia 1.10+
-- [Plots.jl](https://github.com/JuliaPlots/Plots.jl), [Statistics](https://docs.julialang.org/en/v1/stdlib/Statistics/), [Random](https://docs.julialang.org/en/v1/stdlib/Random/), [DifferentialEquations.jl](https://github.com/SciML/DifferentialEquations.jl) (see Project.toml)
-- Python 3.x and PySide6 (for GUI)
-
----
-
-## Quality and Automation
-
-- Automated file organization for outputs and theorem modules
-- Modular codebase with clear separation of concerns
-- Well-documented with deep-dive docs in `docs/`
-- CI validates Julia tests plus modern GUI startup self-test
-- New contributor quick-start in `docs/onboarding.md`
-- [CHANGELOG.md](CHANGELOG.md) and [Project.toml](Project.toml) for versioning
-
----
-
-## Troubleshooting
-
-- If you encounter issues, check the [FAQ](docs/faq.md) and [docs/installation.md](docs/installation.md)
-- For GUI issues, ensure Python and PySide6 are installed and the correct Julia executable is selected
-- For simulation errors, check input parameters and see CLI/GUI logs
-
----
-
-## FAQ
-
-See [docs/faq.md](docs/faq.md) for common questions and answers.
-
----
+See docs/contributing.md and docs/onboarding.md.
 
 ## License
 
 MIT
-
----
-
-## Credits
-
-- Created by Cayman and contributors.
-- Powered by Julia, for science and fun!
-
----
-
-## Badges
-
-![Julia](https://img.shields.io/badge/Julia-1.10%2B-blueviolet)
-![Python](https://img.shields.io/badge/Python-3.x-blue)
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
-
----
-
-## Advanced Usage & Deep Dives
-
-- See `docs/` for architecture, code walkthroughs, data structures, onboarding, and runtime experiments.
-- [docs/deepdive_architecture.md](docs/deepdive_architecture.md)
-- [docs/deepdive_code_walkthrough.md](docs/deepdive_code_walkthrough.md)
-- [docs/deepdive_data_structures.md](docs/deepdive_data_structures.md)
-- [docs/onboarding.md](docs/onboarding.md)
-- [docs/experimental_runtimes.md](docs/experimental_runtimes.md)
-
----
-
-## Local Validation
-
-```sh
-julia --project=. -e "using Pkg; Pkg.instantiate(); Pkg.test()"
-python tools/future_predictor_modern_gui.py --self-test
-```
-
-On Windows, if you hit linker or precompile race issues:
-
-```powershell
-$env:JULIA_NUM_PRECOMPILE_TASKS='1'
-julia --project=. --pkgimages=no -e "using Pkg; Pkg.instantiate(); Pkg.test()"
-```
-
----
-
-## Visibility
-- Marketing/visibility action plan: [docs/marketing_plan.md](docs/marketing_plan.md)

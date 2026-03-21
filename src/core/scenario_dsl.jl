@@ -10,9 +10,25 @@ const SUPPORTED_SCENARIO_THEOREMS = (
     "bayesian_update",
     "secretary_theorem",
 )
-const SCENARIO_ALLOWED_SPEC_KEYS = Set(["name", "description", "runs"])
-const SCENARIO_ALLOWED_RUN_KEYS = Set(["id", "theorem", "params", "output"])
+const SCENARIO_ALLOWED_SPEC_KEYS = Set(["name", "description", "defaults", "runs"])
+const SCENARIO_ALLOWED_RUN_KEYS = Set(["id", "theorem", "params", "output", "enabled", "tags"])
 const SCENARIO_ALLOWED_OUTPUT_KEYS = Set(["directory", "name"])
+const SCENARIO_ALLOWED_DEFAULTS_KEYS = Set(["output", "behavior"])
+const SCENARIO_ALLOWED_DEFAULTS_OUTPUT_KEYS = Set(["directory", "name_prefix"])
+const SCENARIO_ALLOWED_DEFAULTS_BEHAVIOR_KEYS = Set(["continue_on_error"])
+
+const SCENARIO_THEOREM_ALIASES = Dict(
+    "gamblers_ruin" => "random_walk",
+    "randomwalk" => "random_walk",
+    "sir" => "viral_trend",
+    "sir_model" => "viral_trend",
+    "queue" => "wait_time",
+    "queueing" => "wait_time",
+    "markov" => "markov_chain",
+    "branching" => "branching_process",
+    "bayesian" => "bayesian_update",
+    "secretary" => "secretary_theorem",
+)
 
 const SCENARIO_PARAM_ALIASES = Dict{String, Dict{String, Vector{String}}}(
     "random_walk" => Dict(
@@ -176,6 +192,27 @@ function _to_float64(value, context::AbstractString)::Float64
     end
 end
 
+function _to_bool(value, context::AbstractString)::Bool
+    if value isa Bool
+        return value
+    elseif value isa AbstractString
+        normalized = lowercase(strip(value))
+        normalized in ("true", "yes", "1", "on") && return true
+        normalized in ("false", "no", "0", "off") && return false
+    end
+    _scenario_error("$(context) must be a boolean value.")
+end
+
+function _to_string_vector(value, context::AbstractString)::Vector{String}
+    items = _as_vector(value, context)
+    return [_to_string(item, context) for item in items]
+end
+
+function _normalize_theorem_name(raw::String)::String
+    normalized = lowercase(strip(raw))
+    return get(SCENARIO_THEOREM_ALIASES, normalized, normalized)
+end
+
 function _load_scenario_spec(path::String)::Dict{String, Any}
     isfile(path) || _scenario_error("Scenario file not found: $(path)")
     root = YAML.load_file(path)
@@ -195,15 +232,34 @@ function _load_scenario_spec(path::String)::Dict{String, Any}
     return spec
 end
 
+function _read_scenario_defaults(spec::Dict{String, Any})::Tuple{String, Union{Nothing, String}, Bool}
+    defaults = haskey(spec, "defaults") ? _as_dict(spec["defaults"], "scenario.defaults") : Dict{String, Any}()
+    _validate_allowed_keys(defaults, SCENARIO_ALLOWED_DEFAULTS_KEYS, "scenario.defaults")
+
+    defaults_output = haskey(defaults, "output") ? _as_dict(defaults["output"], "scenario.defaults.output") : Dict{String, Any}()
+    _validate_allowed_keys(defaults_output, SCENARIO_ALLOWED_DEFAULTS_OUTPUT_KEYS, "scenario.defaults.output")
+
+    defaults_behavior = haskey(defaults, "behavior") ? _as_dict(defaults["behavior"], "scenario.defaults.behavior") : Dict{String, Any}()
+    _validate_allowed_keys(defaults_behavior, SCENARIO_ALLOWED_DEFAULTS_BEHAVIOR_KEYS, "scenario.defaults.behavior")
+
+    defaults_outdir = haskey(defaults_output, "directory") ? _to_string(defaults_output["directory"], "scenario.defaults.output.directory") : "output"
+    defaults_name_prefix = haskey(defaults_output, "name_prefix") ? _to_string(defaults_output["name_prefix"], "scenario.defaults.output.name_prefix") : nothing
+    defaults_continue_on_error = haskey(defaults_behavior, "continue_on_error") ? _to_bool(defaults_behavior["continue_on_error"], "scenario.defaults.behavior.continue_on_error") : false
+
+    return defaults_outdir, defaults_name_prefix, defaults_continue_on_error
+end
+
 function _resolve_run_output(
     scenario_name::String,
     theorem::String,
     run_id::String,
     output_dict::Dict{String, Any},
+    defaults_outdir::String,
+    defaults_name_prefix::Union{Nothing, String},
     cli_outdir_override::Union{Nothing, String},
     cli_name_prefix::Union{Nothing, String},
 )::OutputOptions
-    run_outdir = haskey(output_dict, "directory") ? _to_string(output_dict["directory"], "run output directory") : "output"
+    run_outdir = haskey(output_dict, "directory") ? _to_string(output_dict["directory"], "run output directory") : defaults_outdir
     if !isnothing(cli_outdir_override)
         run_outdir = cli_outdir_override
     end
@@ -212,6 +268,8 @@ function _resolve_run_output(
     if isempty(run_name)
         if !isnothing(cli_name_prefix)
             run_name = string(cli_name_prefix, "_", run_id)
+        elseif !isnothing(defaults_name_prefix)
+            run_name = string(defaults_name_prefix, "_", run_id)
         else
             run_name = default_run_name(theorem)
         end
@@ -338,13 +396,14 @@ function _dispatch_scenario_run(theorem::String, params_dict::Dict{String, Any},
     _scenario_error("Unsupported theorem '$(theorem)'. Supported: $(join(SUPPORTED_SCENARIO_THEOREMS, ", ")).")
 end
 
-function _parse_scenario_command_args(args::Vector{String})::Tuple{String, Union{Nothing, String}, Union{Nothing, String}, Bool}
-    length(args) >= 1 || _scenario_error("Usage: scenario <scenario_file.yaml> [--outdir <folder>] [--name <prefix>] [--continue-on-error]")
+function _parse_scenario_command_args(args::Vector{String})::Tuple{String, Union{Nothing, String}, Union{Nothing, String}, Union{Nothing, Bool}, Set{String}}
+    length(args) >= 1 || _scenario_error("Usage: scenario <scenario_file.yaml> [--outdir <folder>] [--name <prefix>] [--continue-on-error] [--only-tag <tag>]")
 
     scenario_file = ""
     outdir_override::Union{Nothing, String} = nothing
     name_prefix::Union{Nothing, String} = nothing
-    continue_on_error = false
+    continue_on_error::Union{Nothing, Bool} = nothing
+    only_tags = Set{String}()
 
     i = 1
     while i <= length(args)
@@ -360,6 +419,10 @@ function _parse_scenario_command_args(args::Vector{String})::Tuple{String, Union
         elseif token == "--continue-on-error"
             continue_on_error = true
             i += 1
+        elseif token == "--only-tag"
+            i < length(args) || _scenario_error("Missing value for --only-tag")
+            push!(only_tags, lowercase(strip(args[i + 1])))
+            i += 2
         elseif startswith(token, "--")
             _scenario_error("Unknown scenario option: $(token)")
         elseif isempty(scenario_file)
@@ -371,12 +434,14 @@ function _parse_scenario_command_args(args::Vector{String})::Tuple{String, Union
     end
 
     isempty(scenario_file) && _scenario_error("Scenario file path is required.")
-    return scenario_file, outdir_override, name_prefix, continue_on_error
+    return scenario_file, outdir_override, name_prefix, continue_on_error, only_tags
 end
 
 function run_scenario(args::Vector{String})::Nothing
-    scenario_file, outdir_override, name_prefix, continue_on_error = _parse_scenario_command_args(args)
+    scenario_file, outdir_override, name_prefix, cli_continue_on_error, only_tags = _parse_scenario_command_args(args)
     spec = _load_scenario_spec(scenario_file)
+    defaults_outdir, defaults_name_prefix, defaults_continue_on_error = _read_scenario_defaults(spec)
+    continue_on_error = isnothing(cli_continue_on_error) ? defaults_continue_on_error : cli_continue_on_error
 
     scenario_name = haskey(spec, "name") ? _to_string(spec["name"], "scenario.name") : splitext(basename(scenario_file))[1]
     runs = _as_vector(spec["runs"], "scenario.runs")
@@ -385,7 +450,7 @@ function run_scenario(args::Vector{String})::Nothing
     seen_ids = Set{String}()
     seen_outputs = Set{String}()
 
-    scenario_outdir = isnothing(outdir_override) ? "output" : outdir_override
+    scenario_outdir = isnothing(outdir_override) ? defaults_outdir : outdir_override
     mkpath(scenario_outdir)
     aggregate_summary_path = joinpath(scenario_outdir, string(scenario_name, "_scenario_summary.txt"))
     aggregate_csv_path = joinpath(scenario_outdir, string(scenario_name, "_scenario_results.csv"))
@@ -403,10 +468,28 @@ function run_scenario(args::Vector{String})::Nothing
             run_id in seen_ids && _scenario_error("Duplicate run id found: $(run_id)")
             push!(seen_ids, run_id)
 
+            enabled = haskey(run_dict, "enabled") ? _to_bool(run_dict["enabled"], "scenario.runs[$(idx)].enabled") : true
+            run_tags = haskey(run_dict, "tags") ? [lowercase(x) for x in _to_string_vector(run_dict["tags"], "scenario.runs[$(idx)].tags")] : String[]
+
+            if !enabled
+                push!(statuses, (run_id, "unknown", "skipped", string("skipped_", run_id), "run disabled"))
+                println(io, string(_csv_escape(run_id), ",unknown,skipped,", _csv_escape(string("skipped_", run_id)), ",", _csv_escape("run disabled")))
+                continue
+            end
+
+            if !isempty(only_tags)
+                matched = any(tag -> tag in only_tags, run_tags)
+                if !matched
+                    push!(statuses, (run_id, "unknown", "skipped", string("skipped_", run_id), "tag filter mismatch"))
+                    println(io, string(_csv_escape(run_id), ",unknown,skipped,", _csv_escape(string("skipped_", run_id)), ",", _csv_escape("tag filter mismatch")))
+                    continue
+                end
+            end
+
             theorem = "unknown"
             base_filename = ""
             try
-                theorem = lowercase(_to_string(_get_with_aliases(run_dict, ["theorem"], "scenario.runs[$(idx)].theorem"), "scenario.runs[$(idx)].theorem"))
+                theorem = _normalize_theorem_name(_to_string(_get_with_aliases(run_dict, ["theorem"], "scenario.runs[$(idx)].theorem"), "scenario.runs[$(idx)].theorem"))
                 theorem in SUPPORTED_SCENARIO_THEOREMS || _scenario_error("Unsupported theorem '$(theorem)' in run id '$(run_id)'.")
 
                 params_dict = _as_dict(_get_with_aliases(run_dict, ["params"], "scenario.runs[$(idx)].params"), "scenario.runs[$(idx)].params")
@@ -414,7 +497,7 @@ function run_scenario(args::Vector{String})::Nothing
                 _validate_allowed_keys(output_dict, SCENARIO_ALLOWED_OUTPUT_KEYS, "scenario.runs[$(idx)].output")
                 _validate_no_unknown_params(theorem, params_dict, "scenario.runs[$(idx)].params")
 
-                options = _resolve_run_output(scenario_name, theorem, run_id, output_dict, outdir_override, name_prefix)
+                options = _resolve_run_output(scenario_name, theorem, run_id, output_dict, defaults_outdir, defaults_name_prefix, outdir_override, name_prefix)
                 base_filename = options.base_filename
 
                 output_key = string(options.outdir, "|", options.base_filename)
@@ -446,10 +529,15 @@ function run_scenario(args::Vector{String})::Nothing
         println(io, "Scenario file: $(scenario_file)")
         println(io, "Total runs: $(length(statuses))")
         success_count = count(x -> x[3] == "success", statuses)
-        failed_count = length(statuses) - success_count
+        failed_count = count(x -> x[3] == "failed", statuses)
+        skipped_count = count(x -> x[3] == "skipped", statuses)
         println(io, "Succeeded: $(success_count)")
         println(io, "Failed: $(failed_count)")
+        println(io, "Skipped: $(skipped_count)")
         println(io, "Continue on error: $(continue_on_error)")
+        if !isempty(only_tags)
+            println(io, "Tag filter: $(join(sort(collect(only_tags)), ","))")
+        end
         println(io, "")
         println(io, "run_id,theorem,status,base_filename,error_message")
         for item in statuses

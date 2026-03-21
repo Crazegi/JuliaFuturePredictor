@@ -132,3 +132,18 @@ scenario:
         @test occursin("second_good,wait_time,success", csv)
     end
 end
+
+  @testset "Scenario DSL Custom Syntax" begin
+    mktempdir() do dir
+      scenario_path = joinpath(@__DIR__, "..", "examples", "scenarios", "cheatsheet_example.yaml")
+      run_scenario([scenario_path, "--outdir", dir, "--only-tag", "smoke"])
+
+      csv_path = joinpath(dir, "cheatsheet_demo_scenario_results.csv")
+      @test isfile(csv_path)
+      csv = read(csv_path, String)
+      @test occursin("markov_alias_keys,markov_chain,success", csv)
+      @test occursin("queue_alias_keys,wait_time,success", csv)
+      @test occursin("secretary_canonical_keys,unknown,skipped", csv)
+      @test occursin("disabled_example,unknown,skipped", csv)
+    end
+  end

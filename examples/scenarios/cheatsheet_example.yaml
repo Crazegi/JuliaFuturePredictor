@@ -1,0 +1,50 @@
+scenario:
+  name: cheatsheet_demo
+  description: Demonstrates defaults, theorem aliases, tags, enabled/disabled runs, and mixed key styles
+  defaults:
+    output:
+      directory: output
+      name_prefix: cheatsheet
+    behavior:
+      continue_on_error: true
+  runs:
+    - id: markov_alias_keys
+      theorem: markov
+      tags: [smoke, baseline]
+      params:
+        p01: 0.08
+        p10: 0.20
+        start_p1: 0.10
+        n_steps: 120
+        n_paths: 3000
+        seed: 20260320
+
+    - id: queue_alias_keys
+      theorem: queue
+      tags: [smoke]
+      params:
+        arrival_rate: 3.2
+        service_rate: 4.5
+        servers: 2
+        max_n: 25
+
+    - id: secretary_canonical_keys
+      theorem: secretary
+      tags: [full]
+      params:
+        number_of_candidates: 100
+        number_of_trials: 20000
+        random_seed: 20260320
+
+    - id: disabled_example
+      theorem: random_walk
+      enabled: false
+      tags: [disabled]
+      params:
+        start_level: 25
+        target_level: 50
+        up_step_probability: 0.49
+        number_of_simulations: 300
+        max_steps_per_simulation: 200
+      output:
+        name: disabled_should_not_run
